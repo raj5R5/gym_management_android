@@ -53,3 +53,7 @@ app.*.map.json
 # Local-only test login for the local backend (never commit)
 /release/local-test-account.json
 /release/apk/
+
+# Firebase app config: kept out of source control like the other release files.
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist

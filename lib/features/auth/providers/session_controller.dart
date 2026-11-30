@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/push/push_registrar.dart';
 import '../models/auth_models.dart';
 import '../models/session_state.dart';
 import 'auth_providers.dart';
@@ -36,13 +37,19 @@ class SessionController extends Notifier<SessionState> {
     // operation visible until cleanup completes so login cannot race logout.
     _loggingOut = true;
     state = const SessionLoading(SessionOperation.loggingOut);
+    // While still signed in, this phone stops getting the account's pushes.
+    final registrar = ref.read(pushPlatformProvider) == null
+        ? null
+        : ref.read(pushRegistrarProvider);
     late final Future<void> flight;
-    flight = repository.logout().whenComplete(() {
-      if (!ref.mounted || !identical(_logoutFlight, flight)) return;
-      _loggingOut = false;
-      _logoutFlight = null;
-      state = repository.state;
-    });
+    flight = (registrar?.unregister() ?? Future<void>.value())
+        .then((_) => repository.logout())
+        .whenComplete(() {
+          if (!ref.mounted || !identical(_logoutFlight, flight)) return;
+          _loggingOut = false;
+          _logoutFlight = null;
+          state = repository.state;
+        });
     _logoutFlight = flight;
     return flight;
   }

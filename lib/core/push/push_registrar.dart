@@ -1,0 +1,69 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/auth/providers/auth_providers.dart';
+import 'push_platform.dart';
+
+/// Null where pushes are not set up (tests, iPhone until Apple push is added).
+final pushPlatformProvider = Provider<PushPlatform?>((ref) => null);
+
+/// Tells the server which phone gets this account's pushes, and forgets it
+/// at sign-out. Failures are quiet: pushes are a convenience, never a blocker.
+class PushRegistrar {
+  PushRegistrar(this._platform, this._client);
+  final PushPlatform? _platform;
+  final Dio _client;
+  String? _registered;
+  StreamSubscription<String>? _refresh;
+
+  Future<void> _send(String token) async {
+    await _client.post<dynamic>(
+      'account/push-devices',
+      data: {'token': token, 'platform': 'android'},
+    );
+    _registered = token;
+  }
+
+  /// After sign-in: asks permission once, then registers this phone.
+  Future<void> register() async {
+    final platform = _platform;
+    if (platform == null) return;
+    try {
+      if (!await platform.requestPermission()) return;
+      final token = await platform.token();
+      if (token == null) return;
+      await _send(token);
+      _refresh ??= platform.tokenRefresh.listen((next) {
+        _send(next).catchError((Object _) {});
+      });
+    } on Object catch (error) {
+      debugPrint('Push registration skipped (${error.runtimeType}).');
+    }
+  }
+
+  /// Before sign-out, while still signed in: this phone stops getting pushes.
+  Future<void> unregister() async {
+    final token = _registered;
+    if (token == null) return;
+    _registered = null;
+    await _refresh?.cancel();
+    _refresh = null;
+    try {
+      await _client
+          .post<dynamic>('account/push-devices/remove', data: {'token': token})
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (error) {
+      debugPrint('Push removal skipped (${error.runtimeType}).');
+    }
+  }
+}
+
+final pushRegistrarProvider = Provider<PushRegistrar>(
+  (ref) => PushRegistrar(
+    ref.watch(pushPlatformProvider),
+    ref.watch(authenticatedApiClientProvider),
+  ),
+);
