@@ -1261,7 +1261,9 @@ void main() {
       await tester.tap(quick);
       await tester.pumpAndSettle();
       expect(scope.read(appRouterProvider).state.uri.path, AppRoutes.checkIn);
-      expect(find.text('Scan member QR'), findsOneWidget);
+      // Members scan the gym QR; this page checks people in by name.
+      expect(find.text('Scan member QR'), findsNothing);
+      expect(find.text('Members scan your gym QR'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Alex');
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Check in Alex River'));

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_management_app/features/visits/gym_qr.dart';
 import 'package:gym_management_app/features/visits/visit_models.dart';
 import 'package:gym_management_app/features/visits/visit_repository.dart';
 import '../auth/auth_fakes.dart';
@@ -18,26 +19,19 @@ Map<String, dynamic> visitJson({bool override = false}) => {
 };
 
 void main() {
-  group('member QR', () {
-    test('encodes gym and member, and parses only this gym’s cards', () {
-      final raw = MemberQrCode.encode(gymId: gym, memberId: member);
-      expect(raw, 'MDK1:$gym:$member');
-      expect(MemberQrCode.memberIdFor(raw, gymId: gym), member);
-      expect(MemberQrCode.memberIdFor(' $raw\n', gymId: gym), member);
-      const other = '6af80a503ad696b0ec816cd8';
-      expect(MemberQrCode.memberIdFor(raw, gymId: other), isNull);
-      expect(MemberQrCode.isOtherGym(raw, gymId: other), isTrue);
-    });
-    test('rejects other QR codes and malformed ids', () {
+  group('gym QR', () {
+    test('reads only a MuscleDesk gym check-in QR', () {
+      const code = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+      expect(GymQrCode.codeFrom('muscledesk://gym/$code'), code);
+      expect(GymQrCode.codeFrom(' muscledesk://gym/$code\n'), code);
       for (final raw in [
         'https://example.com',
-        'MDK1:$gym',
-        'MDK2:$gym:$member',
-        'MDK1:$gym:not-an-id',
-        'MDK1:$gym:$member:extra',
+        'muscledesk://gym/short',
+        'muscledesk://gym/${code}x',
+        'muscledesk://member/$code',
+        'MDK1:6af80a503ad696b0ec816cd8:6af80a503ad696b0ec816cd9',
       ]) {
-        expect(MemberQrCode.memberIdFor(raw, gymId: gym), isNull, reason: raw);
-        expect(MemberQrCode.isOtherGym(raw, gymId: gym), isFalse, reason: raw);
+        expect(GymQrCode.codeFrom(raw), isNull, reason: raw);
       }
     });
   });

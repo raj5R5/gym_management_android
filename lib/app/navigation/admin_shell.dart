@@ -81,8 +81,7 @@ class AdminShell extends ConsumerWidget {
     final showTabs =
         location != AppRoutes.more &&
         location != AppRoutes.ownerProfile &&
-        location != AppRoutes.gymSettings &&
-        location != AppRoutes.checkInScan;
+        location != AppRoutes.gymSettings;
     final tabSpace = GlassTabBar.space(context);
     final shell = PopScope(
       canPop: profileDetail || index == 0,
@@ -146,6 +145,7 @@ class AdminShell extends ConsumerWidget {
                   'Trainers': AppRoutes.trainers,
                   'Personal training': AppRoutes.pt,
                   'Plans': AppRoutes.plans,
+                  'Gym QR': AppRoutes.gymQr,
                   'Check in': AppRoutes.checkIn,
                   'Enquiries': AppRoutes.leads,
                   'Expenses': AppRoutes.expenses,
@@ -159,7 +159,8 @@ class AdminShell extends ConsumerWidget {
                       AppRoutes.members => Icons.people_outline,
                       AppRoutes.trainers => Icons.fitness_center_outlined,
                       AppRoutes.plans => Icons.card_membership_outlined,
-                      AppRoutes.checkIn => Icons.qr_code_scanner,
+                      AppRoutes.checkIn => Icons.how_to_reg_outlined,
+                      AppRoutes.gymQr => Icons.qr_code_2,
                       AppRoutes.leads => Icons.contact_phone_outlined,
                       AppRoutes.pt => Icons.sports_gymnastics_outlined,
                       AppRoutes.reports => Icons.insert_chart_outlined,
@@ -178,6 +179,7 @@ class AdminShell extends ConsumerWidget {
                       if ({
                             AppRoutes.more,
                             AppRoutes.checkIn,
+                            AppRoutes.gymQr,
                             AppRoutes.leads,
                             AppRoutes.pt,
                             AppRoutes.reports,

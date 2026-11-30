@@ -104,28 +104,3 @@ class MemberVisitHistory {
     final days => '$days days ago',
   };
 }
-
-/// A member's check-in QR. Scoped to one gym so another gym's card is rejected.
-abstract final class MemberQrCode {
-  static const _prefix = 'MDK1';
-  static String encode({required String gymId, required String memberId}) =>
-      '$_prefix:$gymId:$memberId';
-
-  /// Returns the member id when [raw] is a MuscleDesk card for [gymId].
-  static String? memberIdFor(String raw, {required String gymId}) {
-    final parts = raw.trim().split(':');
-    final id = RegExp(r'^[a-fA-F0-9]{24}$');
-    if (parts.length != 3 ||
-        parts[0] != _prefix ||
-        parts[1] != gymId ||
-        !id.hasMatch(parts[2])) {
-      return null;
-    }
-    return parts[2];
-  }
-
-  static bool isOtherGym(String raw, {required String gymId}) {
-    final parts = raw.trim().split(':');
-    return parts.length == 3 && parts[0] == _prefix && parts[1] != gymId;
-  }
-}

@@ -5,7 +5,13 @@ import '../../app/theme/design_tokens.dart';
 
 /// Full-screen camera that returns the first QR value it reads.
 class QrScanPage extends StatefulWidget {
-  const QrScanPage({super.key});
+  const QrScanPage({
+    super.key,
+    this.prompt = 'Point the camera at the QR code',
+    this.cameraOffHint =
+        'Camera access is off. Allow it in your phone’s settings to scan.',
+  });
+  final String prompt, cameraOffHint;
   @override
   State<QrScanPage> createState() => _QrScanPageState();
 }
@@ -51,21 +57,21 @@ class _QrScanPageState extends State<QrScanPage> {
                 const SizedBox(height: AppSpacing.md),
                 Text(
                   error.errorCode == MobileScannerErrorCode.permissionDenied
-                      ? 'Camera access is off. Allow it in your phone’s settings to scan member QR codes.'
-                      : 'The camera couldn’t start. Search the member instead.',
+                      ? widget.cameraOffHint
+                      : 'The camera couldn’t start. Try again.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Back to check-in'),
+                  child: const Text('Back'),
                 ),
               ],
             ),
           ),
         ),
       ),
-      // A square guide so the owner knows where to hold the card.
+      // A square guide showing where to hold the code.
       IgnorePointer(
         child: Center(
           child: Container(
@@ -84,10 +90,10 @@ class _QrScanPageState extends State<QrScanPage> {
         bottom: AppSpacing.xl,
         child: Column(
           children: [
-            const Text(
-              'Point the camera at the member’s QR code',
+            Text(
+              widget.prompt,
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppPalette.pearl),
+              style: const TextStyle(color: AppPalette.pearl),
             ),
             const SizedBox(height: AppSpacing.md),
             Row(

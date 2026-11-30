@@ -163,6 +163,9 @@ void main() {
     expect(repository.calls.last, 'ask:abc234:trainer:Asha Verma');
     expect(find.text('Iron Den · Trainer'), findsOneWidget);
     expect(find.text('Waiting for the owner'), findsOneWidget);
+    // Let the "Request sent" message go so it does not cover the button.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Cancel'));
     expect(repository.calls.last, 'cancel:r1');
   });

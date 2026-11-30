@@ -1,16 +1,11 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app/theme/design_tokens.dart';
 import '../admin_dashboard/providers/dashboard_providers.dart';
 import '../members/models/member_models.dart';
 import '../members/providers/member_overview_providers.dart';
-import 'visit_models.dart';
 import 'visit_repository.dart';
 import '../../shared/widgets/page_section.dart';
 
@@ -99,7 +94,6 @@ class _MemberVisitsCardState extends ConsumerState<MemberVisitsCard> {
     final theme = Theme.of(context);
     final history = ref.watch(memberVisitHistoryProvider(widget.member.id));
     final data = history.asData?.value;
-    final gym = ref.watch(adminGymProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: PlainBlock(
@@ -161,13 +155,6 @@ class _MemberVisitsCardState extends ConsumerState<MemberVisitsCard> {
                   icon: const Icon(Icons.login),
                   label: const Text('Check in now'),
                 ),
-                OutlinedButton.icon(
-                  onPressed: gym == null
-                      ? null
-                      : () => showMemberQr(context, gym.gymId, widget.member),
-                  icon: const Icon(Icons.qr_code_2),
-                  label: const Text('Member QR'),
-                ),
               ],
             ),
           ],
@@ -188,110 +175,4 @@ class _Figure extends StatelessWidget {
       Text(value, style: Theme.of(context).textTheme.titleMedium),
     ],
   );
-}
-
-/// Shows the member's check-in QR, with a share action (WhatsApp, etc.).
-Future<void> showMemberQr(
-  BuildContext context,
-  String gymId,
-  MemberProfile member,
-) => showDialog<void>(
-  context: context,
-  builder: (context) {
-    final data = MemberQrCode.encode(gymId: gymId, memberId: member.id);
-    return AlertDialog(
-      title: Text(member.name),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // A white quiet zone keeps the code scannable on the dark theme.
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            // Fixed size: dialogs measure intrinsic size, which QrImageView can't report.
-            child: SizedBox.square(
-              dimension: 220,
-              child: QrImageView(
-                data: data,
-                size: 220,
-                semanticsLabel: 'Check-in QR code for ${member.name}',
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            '${member.memberCode} · Show this at the front desk to check in.',
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-        FilledButton.icon(
-          onPressed: () => _shareQr(context, data, member),
-          icon: const Icon(Icons.share_outlined),
-          label: const Text('Share'),
-        ),
-      ],
-    );
-  },
-);
-
-Future<void> _shareQr(
-  BuildContext context,
-  String data,
-  MemberProfile member,
-) async {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  try {
-    final painter = QrPainter(
-      data: data,
-      version: QrVersions.auto,
-      gapless: true,
-      eyeStyle: const QrEyeStyle(
-        eyeShape: QrEyeShape.square,
-        color: Colors.black,
-      ),
-      dataModuleStyle: const QrDataModuleStyle(
-        dataModuleShape: QrDataModuleShape.square,
-        color: Colors.black,
-      ),
-    );
-    // Draw on white with a margin so the shared image scans reliably.
-    const size = 720.0, margin = 60.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)
-      ..drawRect(
-        const Rect.fromLTWH(0, 0, size + margin * 2, size + margin * 2),
-        Paint()..color = Colors.white,
-      )
-      ..translate(margin, margin);
-    painter.paint(canvas, const Size.square(size));
-    final image = await recorder.endRecording().toImage(
-      (size + margin * 2).toInt(),
-      (size + margin * 2).toInt(),
-    );
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (bytes == null) throw StateError('QR image unavailable');
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          XFile.fromData(
-            bytes.buffer.asUint8List(),
-            mimeType: 'image/png',
-            name: 'checkin-${member.memberCode}.png',
-          ),
-        ],
-        text:
-            'Hi ${member.firstName}, this is your gym check-in QR. Show it at the front desk.',
-      ),
-    );
-  } catch (_) {
-    messenger?.showSnackBar(
-      const SnackBar(content: Text('The QR could not be shared.')),
-    );
-  }
 }

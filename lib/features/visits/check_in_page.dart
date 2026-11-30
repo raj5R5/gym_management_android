@@ -16,7 +16,7 @@ import '../memberships/presentation/billing_components.dart';
 import 'visit_models.dart';
 import 'visit_repository.dart';
 
-/// Front-desk check-in: scan a member QR or search, then one tap.
+/// Front-desk check-in by name, for members without the app.
 class CheckInPage extends ConsumerStatefulWidget {
   const CheckInPage({super.key});
   @override
@@ -110,23 +110,6 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
     }
   }
 
-  Future<void> _scan() async {
-    final gym = ref.read(adminGymProvider);
-    if (gym == null) return;
-    final raw = await context.push<String>(AppRoutes.checkInScan);
-    if (raw == null || !mounted) return;
-    final memberId = MemberQrCode.memberIdFor(raw, gymId: gym.gymId);
-    if (memberId == null) {
-      setState(
-        () => _error = MemberQrCode.isOtherGym(raw, gymId: gym.gymId)
-            ? 'This QR belongs to a member of another gym.'
-            : 'This isn’t a MuscleDesk member QR.',
-      );
-      return;
-    }
-    await _checkIn(memberId, method: VisitMethod.qr);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -154,11 +137,18 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        FilledButton.icon(
-          onPressed: _busy ? null : _scan,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Scan member QR'),
+        // Members check themselves in with the gym QR; this page is for
+        // members without a phone, checked in by name.
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            key: const ValueKey('open-gym-qr'),
+            leading: const Icon(Icons.qr_code_2),
+            title: const Text('Members scan your gym QR'),
+            subtitle: const Text('Show, print or share it'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(AppRoutes.gymQr),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         TextField(
@@ -166,7 +156,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
           enabled: !_busy,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            labelText: 'Or search a member',
+            labelText: 'Check in a member by name',
             hintText: 'Name, phone or member code',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _query.isEmpty

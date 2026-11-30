@@ -265,7 +265,9 @@ void main() {
       expect(find.text('15 days left'), findsOneWidget);
       expect(find.text('₹500.00 due'), findsOneWidget);
       expect(find.text('In today'), findsOneWidget);
-      expect(find.byType(QrImageView), findsOneWidget);
+      // Members check in by scanning the gym's QR; they no longer show one.
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.byKey(const ValueKey('scan-gym-qr')), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Weeks streak'), 200);
       expect(find.text('4'), findsOneWidget);
       await tester.scrollUntilVisible(

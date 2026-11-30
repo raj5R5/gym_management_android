@@ -30,6 +30,6 @@ abstract final class AppRoutes {
   static const paymentClaims = '/home/payment-claims';
   static const reports = '/home/reports';
   static const notifications = '/home/notifications';
-  static const checkInScan = '/home/check-in/scan';
+  static const gymQr = '/home/check-in/qr';
   static const todayVisits = '/home/check-in/today';
 }

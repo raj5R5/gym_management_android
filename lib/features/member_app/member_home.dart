@@ -80,6 +80,17 @@ class MemberHome {
         for (final day in (json['visits'] as Map)['recent'] as List)
           DateTime.parse(day as String),
       ],
+      calendarDays = {
+        for (final day
+            in ((json['visits'] as Map)['calendarDays'] as List?) ?? const [])
+          DateTime.parse(day as String),
+      },
+      lastCheckInAt = DateTime.tryParse(
+        '${(json['visits'] as Map)['lastCheckInAt']}',
+      )?.toLocal(),
+      nextCheckInAt = DateTime.tryParse(
+        '${(json['visits'] as Map)['nextCheckInAt']}',
+      )?.toLocal(),
       pt = [
         for (final row in json['pt'] as List)
           MemberHomePt.fromJson(row as Map<String, dynamic>),
@@ -100,6 +111,12 @@ class MemberHome {
   final DateTime? lastVisit;
   final bool visitedToday;
   final List<DateTime> recentVisits;
+
+  /// Days visited in the last 20 weeks (UTC-midnight days), for the calendar.
+  final Set<DateTime> calendarDays;
+
+  /// The latest check-in, and when the next one is allowed (6 hours later).
+  final DateTime? lastCheckInAt, nextCheckInAt;
   final List<MemberHomePt> pt;
 }
 

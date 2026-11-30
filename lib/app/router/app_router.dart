@@ -11,7 +11,6 @@ import '../../features/reports/reports_page.dart';
 import '../../features/personal_training/pt_pages.dart';
 import '../../features/personal_training/trainer_home_page.dart';
 import '../../features/visits/today_visits_page.dart';
-import '../../features/visits/qr_scan_page.dart';
 import '../../features/visits/check_in_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -36,6 +35,7 @@ import '../../features/auth/models/auth_models.dart';
 import '../../features/auth/models/session_state.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/phone_sign_in_page.dart';
+import '../../features/visits/gym_qr_page.dart';
 import '../../features/gym_join/join_requests_page.dart';
 import '../../features/auth/presentation/owner_signup_page.dart';
 import '../../features/auth/presentation/password_recovery_page.dart';
@@ -362,7 +362,7 @@ GoRouter createAppRouter({
             path: AppRoutes.checkIn,
             builder: (_, _) => const CheckInPage(),
             routes: [
-              GoRoute(path: 'scan', builder: (_, _) => const QrScanPage()),
+              GoRoute(path: 'qr', builder: (_, _) => const GymQrPage()),
               GoRoute(
                 path: 'today',
                 builder: (_, _) => const TodayVisitsPage(),

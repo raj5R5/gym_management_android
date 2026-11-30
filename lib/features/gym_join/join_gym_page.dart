@@ -6,6 +6,8 @@ import '../../app/theme/design_tokens.dart';
 import '../../shared/widgets/page_section.dart';
 import '../auth/models/session_state.dart';
 import '../auth/providers/session_controller.dart';
+import '../visits/gym_qr.dart';
+import '../visits/qr_scan_page.dart';
 import 'gym_join.dart';
 
 /// For someone signed in who belongs to no gym yet: ask a gym to let them
@@ -68,6 +70,44 @@ class _JoinGymPageState extends ConsumerState<JoinGymPage> {
     final name = await repository.lookup(code);
     if (mounted) setState(() => _gymName = name);
   });
+
+  /// Reads the gym QR at the front desk instead of typing the code.
+  Future<void> _scanGymQr() async {
+    if (_busy) return;
+    final raw = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(
+          body: QrScanPage(prompt: 'Point the camera at the gym’s QR code'),
+        ),
+      ),
+    );
+    if (raw == null || !mounted) return;
+    final code = GymQrCode.codeFrom(raw);
+    if (code == null) {
+      setState(
+        () => _error = 'That isn’t a gym QR. Scan the one at the front desk.',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final gym = await ref
+          .read(gymQrRepositoryProvider)
+          .lookupForJoining(code);
+      if (!mounted) return;
+      setState(() {
+        _code.text = gym.joinCode ?? '';
+        _gymName = gym.gymName;
+      });
+    } on GymQrFailure catch (failure) {
+      if (mounted) setState(() => _error = failure.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _ask() async {
     if (_name.text.trim().isEmpty) {
@@ -184,6 +224,16 @@ class _JoinGymPageState extends ConsumerState<JoinGymPage> {
                     ),
                     onSubmitted: (_) => _lookup(),
                   ),
+                  if (_gymName == null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('join-scan-gym-qr'),
+                        onPressed: _busy ? null : _scanGymQr,
+                        icon: const Icon(Icons.qr_code_scanner),
+                        label: const Text('Scan the gym QR instead'),
+                      ),
+                    ),
                   if (_gymName != null) ...[
                     const SizedBox(height: AppSpacing.md),
                     Text(
