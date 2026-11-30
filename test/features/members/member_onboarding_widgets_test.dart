@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:gym_management_app/features/members/photos/member_photo_providers.dart';
 import 'photo_fakes.dart';
 import 'dart:ui' show Tristate;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gym_management_app/features/gym_join/gym_join.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_management_app/app/app.dart';
@@ -36,6 +38,7 @@ void main() {
     List<String> gyms = const [gymA],
     FakeMembershipRepository? billing,
     FakeAuthApi? authApi,
+    GymJoinRepository? join,
   }) async {
     final members = FakeMemberRepository();
     final scope = ProviderContainer(
@@ -57,6 +60,7 @@ void main() {
         // pagination-total read is exercised in the dashboard tests.
         activePlanCountProvider.overrideWith((ref) => 0),
         memberRepositoryProvider.overrideWithValue(members),
+        if (join != null) gymJoinRepositoryProvider.overrideWithValue(join),
         membershipRepositoryProvider.overrideWithValue(
           billing ?? FakeMembershipRepository(),
         ),
@@ -122,6 +126,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> skipPhoneCheck(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    final skip = find.byKey(const ValueKey('skip-phone-check'));
+    await reveal(tester, skip);
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> fill(WidgetTester tester) async {
     for (final entry in {
       'firstName': 'Alex',
@@ -133,6 +145,8 @@ void main() {
       await tester.enterText(finder, entry.value);
     }
     await pickBirthDate(tester, '01/02/2000');
+    // The phone check has its own tests; these go on without it.
+    await skipPhoneCheck(tester);
   }
 
   String title(WidgetTester tester) =>
@@ -1158,6 +1172,73 @@ void main() {
       },
     );
   }
+  testWidgets('the phone is verified by SMS code before Continue', (
+    tester,
+  ) async {
+    final join = _PhoneChecks();
+    await pumpWizard(tester, join: join);
+    for (final entry in {
+      'firstName': 'Alex',
+      'lastName': 'River',
+      'phone': '98765 43210',
+    }.entries) {
+      final finder = find.byKey(ValueKey(entry.key));
+      await reveal(tester, finder);
+      await tester.enterText(finder, entry.value);
+    }
+    await pickBirthDate(tester, '01/02/2000');
+    await tap(tester, 'Continue');
+    expect(title(tester), 'Member Details');
+    expect(find.textContaining('Verify the phone first'), findsOneWidget);
+
+    await reveal(tester, find.byKey(const ValueKey('send-new-member-code')));
+    await tester.tap(find.byKey(const ValueKey('send-new-member-code')));
+    await tester.pumpAndSettle();
+    expect(join.calls, ['send:$gymA:9876543210']);
+    await tester.enterText(
+      find.byKey(const ValueKey('new-member-phone-code')),
+      '111111',
+    );
+    await tester.tap(find.byKey(const ValueKey('verify-new-member-phone')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('That code is not correct or has expired.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('new-member-phone-code')),
+      '246810',
+    );
+    await tester.tap(find.byKey(const ValueKey('verify-new-member-phone')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-verified')), findsOneWidget);
+    await tap(tester, 'Continue');
+    expect(title(tester), 'Membership Plan');
+  });
+
+  testWidgets('changing the number after verifying needs a new check', (
+    tester,
+  ) async {
+    final join = _PhoneChecks();
+    await pumpWizard(tester, join: join);
+    final phone = find.byKey(const ValueKey('phone'));
+    await reveal(tester, phone);
+    await tester.enterText(phone, '9876543210');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('send-new-member-code')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('new-member-phone-code')),
+      '246810',
+    );
+    await tester.tap(find.byKey(const ValueKey('verify-new-member-phone')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-verified')), findsOneWidget);
+    await tester.enterText(phone, '9123456780');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-verified')), findsNothing);
+    expect(find.byKey(const ValueKey('send-new-member-code')), findsOneWidget);
+  });
 }
 
 class _WizardPlansRepository extends FakeMembershipRepository {
@@ -1168,5 +1249,24 @@ class _WizardPlansRepository extends FakeMembershipRepository {
     return pages.containsKey(page)
         ? BillingPage(pages[page]!, pagination(page, total))
         : fallback;
+  }
+}
+
+class _PhoneChecks extends GymJoinRepository {
+  _PhoneChecks() : super(Dio());
+  final calls = <String>[];
+  @override
+  Future<void> sendNewMemberPhoneCode(String gymId, String phone) async =>
+      calls.add('send:$gymId:$phone');
+  @override
+  Future<void> confirmNewMemberPhone(
+    String gymId,
+    String phone,
+    String code,
+  ) async {
+    if (code != '246810') {
+      throw const GymJoinFailure('That code is not correct or has expired.');
+    }
+    calls.add('confirm:$phone');
   }
 }

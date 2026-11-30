@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'add_member_choice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/router/app_routes.dart';
@@ -72,13 +73,9 @@ class _MembersListState extends ConsumerState<_MembersList> {
 
   void _applySearch() =>
       ref.read(memberOverviewQueryProvider.notifier).search(_search.text);
-  void _addMember() =>
-      context.push('${AppRoutes.members}/new?gymId=${widget.gym.gymId}');
 
-  /// For members already in the gym's paper register.
-  void _addExisting() => context.push(
-    '${AppRoutes.members}/new?gymId=${widget.gym.gymId}&existing=1',
-  );
+  /// Asks: a new member, or one already in the gym's register.
+  void _addMember() => showAddMemberChoice(context, widget.gym.gymId);
 
   @override
   Widget build(BuildContext context) {
@@ -141,13 +138,6 @@ class _MembersListState extends ConsumerState<_MembersList> {
                         label: const Text('Add member'),
                       ),
                   ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                // Gyms moving from a paper register enter members one by one.
-                OutlinedButton.icon(
-                  onPressed: _addExisting,
-                  icon: const Icon(Icons.history_edu_outlined),
-                  label: const Text('Add existing member'),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 TextField(

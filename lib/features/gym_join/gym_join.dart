@@ -77,7 +77,13 @@ class GymJoinRepository {
       final data = error.response?.data;
       final failure = data is Map ? data['error'] : null;
       final code = failure is Map ? failure['code'] : null;
+      final details = failure is Map ? failure['details'] : null;
+      final takenBy = details is Map ? details['name'] : null;
       throw GymJoinFailure(switch (code) {
+        'DUPLICATE_MEMBER_PHONE' =>
+          takenBy is String
+              ? 'This number already belongs to $takenBy in your gym.'
+              : 'This number already belongs to a member of your gym.',
         'GYM_CODE_NOT_FOUND' => 'No gym has that code. Check it with your gym.',
         'ALREADY_IN_GYM' => 'You already belong to this gym.',
         'JOIN_REQUEST_PENDING' =>
@@ -197,6 +203,25 @@ class GymJoinRepository {
     ),
     (_) {},
   );
+
+  /// While adding a member: texts a code to [phone] before the member is saved.
+  Future<void> sendNewMemberPhoneCode(String gymId, String phone) => _call(
+    () => _client.post<dynamic>(
+      'gyms/$gymId/phone-checks',
+      data: {'phone': phone.trim()},
+    ),
+    (_) {},
+  );
+
+  /// Confirms the code; saving the member within the hour marks the phone verified.
+  Future<void> confirmNewMemberPhone(String gymId, String phone, String code) =>
+      _call(
+        () => _client.post<dynamic>(
+          'gyms/$gymId/phone-checks/confirm',
+          data: {'phone': phone.trim(), 'code': code.trim()},
+        ),
+        (_) {},
+      );
 
   /// Texts the member a code; true when the phone is already verified.
   Future<bool> sendMemberPhoneCode(String gymId, String memberId) => _call(

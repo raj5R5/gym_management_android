@@ -196,6 +196,8 @@ void main() {
       await enter(tester, entry.key, entry.value);
     }
     await pickBirthDate(tester, '01/02/2000');
+    // The phone check has its own tests; these go on without it.
+    await tap(tester, 'Member not here? Skip for now');
     await tap(tester, 'Continue');
     if (memberOnly) {
       await tap(tester, 'Register member only');

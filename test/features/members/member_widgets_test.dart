@@ -118,6 +118,9 @@ void main() {
   Future<void> openForm(WidgetTester tester) async {
     await tester.tap(find.text('Add member').first);
     await tester.pumpAndSettle();
+    // Add member asks new or existing first.
+    await tester.tap(find.byKey(const ValueKey('add-new-member')));
+    await tester.pumpAndSettle();
   }
 
   // Preserve legacy standalone form coverage independently of the new wizard route.
@@ -355,10 +358,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(overview.calls.last.query.page, 1);
   });
-  testWidgets('Add member opens the existing wizard', (tester) async {
+  testWidgets('Add member asks new or existing, then opens the wizard', (
+    tester,
+  ) async {
     final scope = await pumpMembers(tester, FakeMemberRepository());
     await tester.pumpAndSettle();
+    // There is one Add member button; no separate existing-member button.
+    expect(find.text('Add existing member'), findsNothing);
     await tester.tap(find.text('Add member').first);
+    await tester.pumpAndSettle();
+    expect(find.text('New member'), findsOneWidget);
+    expect(find.text('Existing member'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('add-new-member')));
     await tester.pumpAndSettle();
     expect(
       scope.read(appRouterProvider).state.uri.path,
@@ -371,7 +382,9 @@ void main() {
   ) async {
     final scope = await pumpMembers(tester, FakeMemberRepository());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add existing member'));
+    await tester.tap(find.text('Add member').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-existing-member')));
     await tester.pumpAndSettle();
     final uri = scope.read(appRouterProvider).state.uri;
     expect(uri.path, '${AppRoutes.members}/new');
@@ -456,6 +469,8 @@ void main() {
     expect(find.text('Add your first member'), findsOneWidget);
     await reveal(tester, find.widgetWithText(FilledButton, 'Add member').last);
     await tester.tap(find.widgetWithText(FilledButton, 'Add member').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-new-member')));
     await tester.pumpAndSettle();
     expect(
       container.read(appRouterProvider).state.uri.path,

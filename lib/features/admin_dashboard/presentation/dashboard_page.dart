@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../members/presentation/add_member_choice.dart';
 import '../../../shared/formatting/inr.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -137,9 +138,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               if (gym != null)
                 DashboardQuickActions(
                   checkIn: () => context.push(AppRoutes.checkIn),
-                  addMember: () => context.push(
-                    '${AppRoutes.members}/new?gymId=${Uri.encodeQueryComponent(gym.gymId)}',
-                  ),
+                  addMember: () => showAddMemberChoice(context, gym.gymId),
                   collectDues: () => openMembersFiltered(
                     context,
                     ref,

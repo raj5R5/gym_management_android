@@ -809,6 +809,11 @@ void main() {
       await reveal(tester, button);
       await tester.tap(button);
       await tester.pumpAndSettle();
+      if (action.key == 'Add member') {
+        // Add member asks new or existing first.
+        await tester.tap(find.byKey(const ValueKey('add-new-member')));
+        await tester.pumpAndSettle();
+      }
       expect(scope.read(appRouterProvider).state.uri.path, action.value.$1);
       if (action.value.$2 case final filter?) {
         expect(scope.read(memberOverviewQueryProvider).filter, filter);

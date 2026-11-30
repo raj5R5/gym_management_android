@@ -28,6 +28,8 @@ import 'onboarding_plan_selection.dart';
 import 'onboarding_payment_step.dart';
 import 'onboarding_review_step.dart';
 import '../../../shared/widgets/page_section.dart';
+import '../../auth/data/phone_auth_repository.dart' show indianMobileDigits;
+import 'onboarding_phone_check.dart';
 import '../../admin_dashboard/models/dashboard_models.dart' show CalendarDate;
 
 class MemberOnboardingPage extends ConsumerWidget {
@@ -149,6 +151,17 @@ class _OnboardingWizardState extends ConsumerState<_OnboardingWizard> {
   late final Object _initialValues;
   late final TextEditingController _dateOfBirth;
   bool _creatingPlan = false;
+  // Phone check while adding: verified digits, or skipped for a member who is not here.
+  String? _verifiedPhone, _phoneCheckError;
+  bool _phoneSkipped = false;
+
+  /// A correction resends a saved registration; new forms check the phone first.
+  bool get _phoneCheckNeeded {
+    if (widget.correction != null) return false;
+    final digits = indianMobileDigits(_draft.phone);
+    return digits != null && digits != _verifiedPhone && !_phoneSkipped;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -186,6 +199,14 @@ class _OnboardingWizardState extends ConsumerState<_OnboardingWizard> {
     }
     if (_draft.step == OnboardingWizardStep.memberDetails &&
         !_form.currentState!.validate()) {
+      return;
+    }
+    if (_draft.step == OnboardingWizardStep.memberDetails &&
+        _phoneCheckNeeded) {
+      setState(
+        () => _phoneCheckError =
+            'Verify the phone first, or tap "Member not here? Skip for now".',
+      );
       return;
     }
     if (_draft.step == OnboardingWizardStep.payment &&
@@ -278,11 +299,30 @@ class _OnboardingWizardState extends ConsumerState<_OnboardingWizard> {
           'phone',
           'Phone',
           _draft.phone,
-          (value) => _draft = _draft.copyWith(phone: value),
+          (value) {
+            _draft = _draft.copyWith(phone: value);
+            _phoneCheckError = null;
+          },
           validator: validatePhone,
           maximum: 25,
           keyboard: TextInputType.phone,
         ),
+        if (widget.correction == null)
+          OnboardingPhoneCheck(
+            gymId: widget.gym.gymId,
+            phone: _draft.phone,
+            verifiedDigits: _verifiedPhone,
+            skipped: _phoneSkipped,
+            error: _phoneCheckError,
+            onVerified: (digits) => setState(() {
+              _verifiedPhone = digits;
+              _phoneCheckError = null;
+            }),
+            onSkip: (skip) => setState(() {
+              _phoneSkipped = skip;
+              if (skip) _phoneCheckError = null;
+            }),
+          ),
         BirthDateField(
           controller: _dateOfBirth,
           enabled: true,
