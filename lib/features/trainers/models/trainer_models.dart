@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import '../../../shared/models/profile_models.dart';
 import '../../admin_dashboard/models/dashboard_models.dart';
 import '../../announcements/announcement_models.dart';
@@ -45,7 +46,7 @@ class TrainerProfile {
 
   /// Whether a login is linked; the account id itself is not retained.
   final bool hasAppAccess;
-  String get name => '$firstName $lastName';
+  String get name => personName(firstName, lastName);
 }
 
 /// The trainer's own attendance and gym updates at one gym.

@@ -5,6 +5,13 @@ import 'package:gym_management_app/features/admin_dashboard/models/dashboard_mod
 import 'trainer_fakes.dart';
 
 void main() {
+  test('an old placeholder last name is not shown', () {
+    final profile = TrainerProfile.fromJson(
+      trainerJson()..addAll({'firstName': 'Raj', 'lastName': '.'}),
+    );
+    expect(profile.name, 'Raj');
+  });
+
   test('required profile and absent/null optional fields', () {
     final profile = TrainerProfile.fromJson(
       trainerJson()
