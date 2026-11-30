@@ -54,7 +54,7 @@ class MemberPhotoAvatar extends ConsumerWidget {
         ? '?'
         : value.trim().characters.first.toUpperCase();
     final initials = Text(
-      '${initial(member.firstName)}${initial(member.lastName)}',
+      '${initial(member.firstName)}${member.lastName.trim() == '.' ? '' : initial(member.lastName)}',
       style: TextStyle(
         fontSize: borderRadius == null ? (radius < 29 ? 20 : 23) : 26,
         fontWeight: FontWeight.w700,

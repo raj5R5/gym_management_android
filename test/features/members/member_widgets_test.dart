@@ -633,7 +633,8 @@ void main() {
       await reveal(tester, find.text('Create member'));
       await tester.tap(find.text('Create member'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter 1–80 characters.'), findsNWidgets(2));
+      // Last name is optional now: only the first name is required.
+      expect(find.text('Enter 1–80 characters.'), findsOneWidget);
       expect(repository.writes, isEmpty);
       await fillRequired(tester);
       repository.saveGate = Completer<MemberProfile>();

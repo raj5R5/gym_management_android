@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import '../../admin_dashboard/models/dashboard_models.dart';
 import '../../../shared/models/profile_models.dart';
 export '../../../shared/models/profile_models.dart';
@@ -34,7 +35,7 @@ class MemberProfile {
       gymId = optionalText(json, 'gymId'),
       memberCode = text(json, 'memberCode'),
       firstName = text(json, 'firstName'),
-      lastName = text(json, 'lastName'),
+      lastName = optionalText(json, 'lastName') ?? '',
       phone = text(json, 'phone'),
       phoneVerified = json['phoneVerified'] == true,
       status = MemberStatus.values.byName(text(json, 'status')),
@@ -62,7 +63,7 @@ class MemberProfile {
   final MemberStatus status;
   final MemberAddress? address;
   final EmergencyContact? emergencyContact;
-  String get name => '$firstName $lastName';
+  String get name => personName(firstName, lastName);
 }
 
 class MembersPage {
@@ -183,10 +184,10 @@ class AssignedTrainer {
     : id = text(json, 'trainerId'),
       code = text(json, 'trainerCode'),
       firstName = text(json, 'firstName'),
-      lastName = text(json, 'lastName'),
+      lastName = optionalText(json, 'lastName') ?? '',
       phone = text(json, 'phone');
   final String id, code, firstName, lastName, phone;
-  String get name => '$firstName $lastName';
+  String get name => personName(firstName, lastName);
 }
 
 class SuccessfulPayment {

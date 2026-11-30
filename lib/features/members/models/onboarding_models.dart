@@ -145,14 +145,15 @@ class OnboardingRequest {
         'address',
         'emergencyContact',
       },
-      {'firstName', 'lastName', 'phone'},
+      {'firstName', 'phone'},
     );
     if (member.containsKey('memberCode') &&
             (member['memberCode'] is! String ||
                 text(member, 'memberCode').trim().isEmpty ||
                 validateMemberCode(text(member, 'memberCode')) != null) ||
         validateName(text(member, 'firstName')) != null ||
-        validateName(text(member, 'lastName')) != null ||
+        member.containsKey('lastName') &&
+            validateName(text(member, 'lastName')) != null ||
         validatePhone(text(member, 'phone')) != null) {
       throw const FormatException('Invalid onboarding member.');
     }
@@ -248,7 +249,7 @@ class OnboardedMember {
           : onboardingId(json['branchId']),
       memberCode = text(json, 'memberCode'),
       firstName = text(json, 'firstName'),
-      lastName = text(json, 'lastName'),
+      lastName = json['lastName'] is String ? json['lastName'] as String : '',
       status = text(json, 'status') {
     _shape(
       json,
@@ -261,7 +262,7 @@ class OnboardedMember {
         'lastName',
         'status',
       },
-      {'id', 'gymId', 'memberCode', 'firstName', 'lastName', 'status'},
+      {'id', 'gymId', 'memberCode', 'firstName', 'status'},
     );
     if (status != 'active') {
       throw const FormatException('Invalid onboarding member status.');
@@ -435,7 +436,7 @@ class OnboardingResult {
             member.memberCode !=
                 text(input, 'memberCode').trim().toUpperCase() ||
         member.firstName != text(input, 'firstName').trim() ||
-        member.lastName != text(input, 'lastName').trim() ||
+        member.lastName != ((input['lastName'] as String?)?.trim() ?? '') ||
         member.branchId?.toLowerCase() !=
             (input['branchId'] as String?)?.toLowerCase() ||
         (membership == null) != (subscription == null) ||

@@ -135,11 +135,7 @@ void main() {
   }
 
   Future<void> fill(WidgetTester tester) async {
-    for (final entry in {
-      'firstName': 'Alex',
-      'lastName': 'River',
-      'phone': '9876543210',
-    }.entries) {
+    for (final entry in {'firstName': 'Alex', 'phone': '9876543210'}.entries) {
       final finder = find.byKey(ValueKey(entry.key));
       await reveal(tester, finder);
       await tester.enterText(finder, entry.value);
@@ -428,7 +424,6 @@ void main() {
       await tap(tester, 'Back');
       expect(title(tester), 'Member Details');
       expect(value(tester, 'firstName'), 'Alex');
-      expect(value(tester, 'lastName'), 'River');
       expect(value(tester, 'phone'), '9876543210');
       expect(value(tester, 'dateOfBirth'), 'Jan 2, 2000');
       expect(find.text('female'), findsOneWidget);
@@ -438,7 +433,9 @@ void main() {
     final result = await pumpWizard(tester);
     await tap(tester, 'Continue');
     expect(title(tester), 'Member Details');
-    expect(find.text('Enter 1–80 characters.'), findsNWidgets(2));
+    expect(find.text('Enter 1–80 characters.'), findsOneWidget);
+    // Add member asks only for a name; there is no last name field.
+    expect(find.byKey(const ValueKey('lastName')), findsNothing);
     expect(find.byKey(const ValueKey('memberCode')), findsNothing);
     expect(find.text('Enter a phone number with 7–15 digits.'), findsOneWidget);
     expect(result.members.writes, isEmpty);
@@ -1095,7 +1092,7 @@ void main() {
       expect(value(tester, 'initialPaymentAmount'), '500.03');
       expect(value(tester, 'initialPaymentReference'), ' BANK-123 ');
       await tap(tester, 'Continue');
-      expect(find.text('Updated River'), findsOneWidget);
+      expect(find.text('Updated'), findsOneWidget);
       expect(find.text('Reference: BANK-123'), findsOneWidget);
       await tap(tester, 'Edit initial payment');
       expect(title(tester), 'Payment');
@@ -1177,11 +1174,7 @@ void main() {
   ) async {
     final join = _PhoneChecks();
     await pumpWizard(tester, join: join);
-    for (final entry in {
-      'firstName': 'Alex',
-      'lastName': 'River',
-      'phone': '98765 43210',
-    }.entries) {
+    for (final entry in {'firstName': 'Alex', 'phone': '98765 43210'}.entries) {
       final finder = find.byKey(ValueKey(entry.key));
       await reveal(tester, finder);
       await tester.enterText(finder, entry.value);

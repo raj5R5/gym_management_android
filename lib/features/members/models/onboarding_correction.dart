@@ -106,7 +106,7 @@ class OnboardingCorrection {
           ? ''
           : member['memberCode'] as String? ?? '',
       firstName: member['firstName'] as String,
-      lastName: member['lastName'] as String,
+      lastName: member['lastName'] as String? ?? '',
       phone: member['phone'] as String,
       dateOfBirth: member['dateOfBirth'] as String? ?? '',
       gender: member['gender'] as String? ?? '',

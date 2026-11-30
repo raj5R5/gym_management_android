@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import '../../../shared/widgets/icon_label.dart';
 import '../providers/member_overview_providers.dart';
 import '../photos/member_photo_widgets.dart';
@@ -551,7 +552,10 @@ class _RecoveryGateState extends ConsumerState<OnboardingRecoveryGate> {
                         ),
                       if (result != null) ...[
                         Text(
-                          '${result.member.firstName} ${result.member.lastName}',
+                          personName(
+                            result.member.firstName,
+                            result.member.lastName,
+                          ),
                         ),
                         IconLabel(
                           'Member code: ${result.member.memberCode}',

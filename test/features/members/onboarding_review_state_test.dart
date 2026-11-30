@@ -37,7 +37,8 @@ void main() {
     // A code is optional, but a typed one must still be well formed.
     'member code': member.copyWith(memberCode: 'x'),
     'first name': member.copyWith(firstName: ''),
-    'last name': member.copyWith(lastName: ''),
+    // Last name is optional, but a typed one must fit.
+    'last name': member.copyWith(lastName: 'x' * 81),
     'phone': member.copyWith(phone: '123'),
     'birth date': member.copyWith(dateOfBirth: '2000-02-30'),
     'gender': member.copyWith(gender: 'unsupported'),

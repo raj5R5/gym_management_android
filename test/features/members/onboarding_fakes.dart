@@ -98,7 +98,9 @@ Map<String, dynamic> onboardingResultJson(
           .trim()
           .toUpperCase(),
       'firstName': member['firstName'].toString().trim(),
-      'lastName': member['lastName'].toString().trim(),
+      // Like the server: no last name sent, none returned.
+      if (member['lastName'] != null)
+        'lastName': member['lastName'].toString().trim(),
       if (member['branchId'] != null) 'branchId': member['branchId'],
       'status': 'active',
     },

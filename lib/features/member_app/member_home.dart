@@ -62,7 +62,7 @@ class MemberHome {
       memberId = (json['member'] as Map)['id'] as String,
       memberCode = (json['member'] as Map)['memberCode'] as String,
       firstName = (json['member'] as Map)['firstName'] as String,
-      lastName = (json['member'] as Map)['lastName'] as String,
+      lastName = (json['member'] as Map)['lastName'] as String? ?? '',
       membership = json['membership'] == null
           ? null
           : MemberHomeMembership.fromJson(

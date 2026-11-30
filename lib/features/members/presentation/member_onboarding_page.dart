@@ -28,6 +28,7 @@ import 'onboarding_plan_selection.dart';
 import 'onboarding_payment_step.dart';
 import 'onboarding_review_step.dart';
 import '../../../shared/widgets/page_section.dart';
+import '../../../shared/formatting/person_name.dart';
 import '../../auth/data/phone_auth_repository.dart' show indianMobileDigits;
 import 'onboarding_phone_check.dart';
 import '../../admin_dashboard/models/dashboard_models.dart' show CalendarDate;
@@ -114,8 +115,11 @@ class MemberOnboardingPage extends ConsumerWidget {
             initialDraft ??
             (prefill != null
                 ? OnboardingWizardState(
-                    firstName: prefill!.firstName,
-                    lastName: prefill!.lastName ?? '',
+                    // Add member has one Name field.
+                    firstName: personName(
+                      prefill!.firstName,
+                      prefill!.lastName,
+                    ),
                     phone: prefill!.phone,
                   )
                 : existing
@@ -281,17 +285,9 @@ class _OnboardingWizardState extends ConsumerState<_OnboardingWizard> {
         const SizedBox(height: AppSpacing.xl),
         _field(
           'firstName',
-          'First name',
+          'Name',
           _draft.firstName,
           (value) => _draft = _draft.copyWith(firstName: value),
-          validator: validateName,
-          maximum: 80,
-        ),
-        _field(
-          'lastName',
-          'Last name',
-          _draft.lastName,
-          (value) => _draft = _draft.copyWith(lastName: value),
           validator: validateName,
           maximum: 80,
         ),

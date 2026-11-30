@@ -188,11 +188,7 @@ void main() {
     String? amount,
     String? reference,
   }) async {
-    for (final entry in {
-      'firstName': 'Alex',
-      'lastName': 'River',
-      'phone': '9876543210',
-    }.entries) {
+    for (final entry in {'firstName': 'Alex', 'phone': '9876543210'}.entries) {
       await enter(tester, entry.key, entry.value);
     }
     await pickBirthDate(tester, '01/02/2000');
@@ -329,7 +325,6 @@ void main() {
         // No code: the server numbers the member.
         expect(body()['member'], {
           'firstName': 'Alex',
-          'lastName': 'River',
           'phone': '9876543210',
           'dateOfBirth': '2000-01-02',
         });
@@ -357,7 +352,7 @@ void main() {
         expect(saved().idempotencyKey, repository.calls.single.key);
         expect(saved().request.frozenJson, repository.calls.single.body);
         expect(find.text('Registration confirmed'), findsOneWidget);
-        expect(find.text('Alex River'), findsOneWidget);
+        expect(find.text('Alex'), findsOneWidget);
         if (path == 'free plan') {
           expect(find.text('Plan price: ₹0.00'), findsOneWidget);
           expect(find.text('Outstanding balance: ₹0.00'), findsOneWidget);

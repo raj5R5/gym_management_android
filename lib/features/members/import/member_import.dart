@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -190,7 +191,7 @@ class ImportRow {
   final List<String> problems;
 
   bool get ok => problems.isEmpty;
-  String get name => '$firstName $lastName'.trim();
+  String get name => personName(firstName, lastName);
 
   /// The same request Add member sends for an existing member.
   OnboardingRequest toRequest() {
@@ -270,7 +271,6 @@ List<ImportRow> checkImportRows(
       first = parts.first;
       last = parts.skip(1).join(' ');
     }
-    if (last.isEmpty) last = '.';
     final code = cell(ImportColumn.memberCode);
     final phone = cell(ImportColumn.phone).replaceAll(RegExp(r'[\s-]'), '');
     if (validateMemberCode(code) case final error?) {

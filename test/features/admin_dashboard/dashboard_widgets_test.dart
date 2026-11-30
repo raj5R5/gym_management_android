@@ -1580,8 +1580,8 @@ void main() {
           )
           .controller
           .text;
-      expect(field('firstName'), 'Kabir');
-      expect(field('lastName'), 'Malhotra');
+      // Add member has one Name field: the enquiry's full name goes in it.
+      expect(field('firstName'), 'Kabir Malhotra');
       expect(field('phone'), '90000 10001');
     },
   );

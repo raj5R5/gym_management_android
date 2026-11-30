@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import '../../../shared/widgets/icon_label.dart';
 import 'package:flutter/material.dart';
 
@@ -96,7 +97,10 @@ class OnboardingReviewStep extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '${member['firstName']} ${member['lastName']}',
+                      personName(
+                        member['firstName'] as String?,
+                        member['lastName'] as String?,
+                      ),
                       style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: AppSpacing.sm),

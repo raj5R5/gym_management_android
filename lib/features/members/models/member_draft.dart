@@ -8,7 +8,7 @@ class MemberDraft {
   MemberDraft({
     this.memberCode = '',
     required this.firstName,
-    required this.lastName,
+    this.lastName = '',
     required this.phone,
     this.dateOfBirth,
     this.gender,
@@ -25,7 +25,7 @@ class MemberDraft {
   Map<String, dynamic> toJson({required bool editing}) {
     if (validateMemberCode(memberCode) != null ||
         validateName(firstName) != null ||
-        validateName(lastName) != null ||
+        (lastName.trim().isNotEmpty && validateName(lastName) != null) ||
         validatePhone(phone) != null ||
         gender != null && !memberGenders.contains(gender) ||
         validateMemberBirthDate(dateOfBirth?.toString()) != null) {
@@ -36,7 +36,11 @@ class MemberDraft {
       if (!editing && memberCode.trim().isNotEmpty)
         'memberCode': memberCode.trim().toUpperCase(),
       'firstName': firstName.trim(),
-      'lastName': lastName.trim(),
+      // Optional: left out when empty; an edit sends null to remove it.
+      if (lastName.trim().isNotEmpty)
+        'lastName': lastName.trim()
+      else if (editing)
+        'lastName': null,
       'phone': phone.trim(),
       if (editing || dateOfBirth != null)
         'dateOfBirth': dateOfBirth?.toString(),

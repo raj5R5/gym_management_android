@@ -1,3 +1,4 @@
+import '../../shared/formatting/person_name.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,10 @@ class TrainerClient {
   TrainerClient.fromJson(Map<String, dynamic> json)
     : memberId = (json['memberId'] ?? json['id']) as String,
       memberCode = json['memberCode'] as String,
-      name = '${json['firstName']} ${json['lastName']}'.trim(),
+      name = personName(
+        json['firstName'] as String?,
+        json['lastName'] as String?,
+      ),
       phone = json['phone'] as String?;
   final String memberId, memberCode, name;
   final String? phone;

@@ -9,6 +9,8 @@ import '../../../app/theme/design_tokens.dart';
 Future<void> showAddMemberChoice(BuildContext context, String gymId) async {
   final existing = await showModalBottomSheet<bool>(
     context: context,
+    // Above the app's tab bar, not behind it.
+    useRootNavigator: true,
     showDragHandle: true,
     // Scrolls on small screens and with large text.
     isScrollControlled: true,

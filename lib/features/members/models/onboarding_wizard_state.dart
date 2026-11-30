@@ -104,7 +104,9 @@ class OnboardingWizardState {
 
     memberIssue('Member code', validateMemberCode(memberCode));
     memberIssue('First name', validateName(firstName));
-    memberIssue('Last name', validateName(lastName));
+    if (lastName.trim().isNotEmpty) {
+      memberIssue('Last name', validateName(lastName));
+    }
     memberIssue('Phone', validatePhone(phone));
     memberIssue('Date of birth', validateMemberBirthDate(dateOfBirth));
     memberIssue(
@@ -302,7 +304,7 @@ class OnboardingWizardState {
   bool get memberDetailsValid =>
       validateMemberCode(memberCode) == null &&
       validateName(firstName) == null &&
-      validateName(lastName) == null &&
+      (lastName.trim().isEmpty || validateName(lastName) == null) &&
       validatePhone(phone) == null &&
       validateBirthDate(dateOfBirth) == null &&
       (gender.isEmpty || memberGenders.contains(gender));

@@ -1,3 +1,4 @@
+import '../../../shared/formatting/person_name.dart';
 import '../../members/models/member_models.dart';
 import 'billing_models.dart';
 import 'package:timezone/data/latest_all.dart' as database;
@@ -11,8 +12,10 @@ class RenewalPreview {
     : gymId = text(json, 'gymId'),
       subscriptionId = text(json, 'subscriptionId'),
       memberId = text(object(json['member']), 'id'),
-      memberName =
-          '${text(object(json['member']), 'firstName')} ${text(object(json['member']), 'lastName')}',
+      memberName = personName(
+        text(object(json['member']), 'firstName'),
+        object(json['member'])['lastName'] as String?,
+      ),
       memberCode = text(object(json['member']), 'memberCode'),
       planId = text(json, 'planId'),
       previousEndDate = CalendarDate.parse(text(json, 'previousEndDate')),

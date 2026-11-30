@@ -270,8 +270,9 @@ class _MemberFormState extends ConsumerState<_MemberForm> {
                 ),
                 _field(
                   'lastName',
-                  'Last name',
-                  validator: validateName,
+                  'Last name (optional)',
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ? null : validateName(value),
                   maxLength: 80,
                 ),
                 _field(
