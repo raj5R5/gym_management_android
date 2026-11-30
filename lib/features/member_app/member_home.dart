@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../announcements/announcement_models.dart';
 import '../auth/data/auth_failure.dart';
 import '../auth/models/auth_models.dart';
 import '../auth/models/session_state.dart';
@@ -80,6 +81,10 @@ class MemberHome {
         for (final day in (json['visits'] as Map)['recent'] as List)
           DateTime.parse(day as String),
       ],
+      holidays = [
+        for (final row in json['holidays'] as List? ?? const [])
+          HolidayPeriod.fromJson(row as Map<String, dynamic>),
+      ],
       calendarDays = {
         for (final day
             in ((json['visits'] as Map)['calendarDays'] as List?) ?? const [])
@@ -96,6 +101,10 @@ class MemberHome {
           MemberHomePt.fromJson(row as Map<String, dynamic>),
       ];
   final DateTime today;
+  final List<HolidayPeriod> holidays;
+  Set<DateTime> get closedDays => {
+    for (final holiday in holidays) ...holiday.closedDays,
+  };
   final String gymName, memberId, memberCode, firstName, lastName;
   final String? gymPhone, gymAddress, upiId, upiPayeeName, dueSubscriptionId;
   final MemberHomeMembership? membership;

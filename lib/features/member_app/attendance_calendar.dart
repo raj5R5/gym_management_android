@@ -10,13 +10,14 @@ class AttendanceCalendar extends StatelessWidget {
     required this.today,
     required this.visited,
     this.weeks = 20,
+    this.closed = const {},
   });
 
   /// The gym-local today as a UTC-midnight day.
   final DateTime today;
 
   /// Visited days as UTC-midnight days.
-  final Set<DateTime> visited;
+  final Set<DateTime> visited, closed;
   final int weeks;
 
   /// Dates compared as plain calendar days (UTC midnight), however they were parsed.
@@ -36,6 +37,7 @@ class AttendanceCalendar extends StatelessWidget {
     final scheme = theme.colorScheme;
     final today = _today, start = _start;
     final days = {for (final day in visited) _day(day)};
+    final closedDays = {for (final day in closed) _day(day)};
     final count = days
         .where((day) => !day.isBefore(start) && !day.isAfter(today))
         .length;
@@ -65,6 +67,7 @@ class AttendanceCalendar extends StatelessWidget {
                               ),
                               today: today,
                               visited: days,
+                              closed: closedDays,
                               size: cell,
                               gap: weekday == 6 ? 0 : gap,
                               filled: AppPalette.accentLight,
@@ -77,6 +80,18 @@ class AttendanceCalendar extends StatelessWidget {
               );
             },
           ),
+          if (closedDays.any(
+            (day) =>
+                !day.isBefore(start) &&
+                day.isBefore(start.add(Duration(days: weeks * 7))),
+          ))
+            Row(
+              children: [
+                Icon(Icons.remove, size: 14, color: scheme.outline),
+                const SizedBox(width: AppSpacing.xs),
+                Text('Gym closed', style: theme.textTheme.bodySmall),
+              ],
+            ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             '$count ${count == 1 ? 'day' : 'days'} at the gym in the last $weeks weeks',
@@ -93,13 +108,14 @@ class _Day extends StatelessWidget {
     required this.day,
     required this.today,
     required this.visited,
+    required this.closed,
     required this.size,
     required this.gap,
     required this.filled,
     required this.empty,
   });
   final DateTime day, today;
-  final Set<DateTime> visited;
+  final Set<DateTime> visited, closed;
   final double size, gap;
   final Color filled, empty;
 
@@ -107,8 +123,12 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final future = day.isAfter(today);
     final went = visited.contains(day);
+    final isClosed = closed.contains(day);
     return Padding(
       padding: EdgeInsets.only(bottom: gap),
+      key: isClosed
+          ? ValueKey('closed-${day.toIso8601String().substring(0, 10)}')
+          : null,
       child: Container(
         key: went
             ? ValueKey('visited-${day.toIso8601String().substring(0, 10)}')
@@ -116,7 +136,9 @@ class _Day extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: future
+          color: isClosed && !went
+              ? Theme.of(context).colorScheme.surfaceContainerHighest
+              : future
               ? Colors.transparent
               : went
               ? filled
@@ -129,6 +151,15 @@ class _Day extends StatelessWidget {
                 )
               : null,
         ),
+        child: isClosed
+            ? Icon(
+                Icons.remove,
+                semanticLabel:
+                    'Gym closed ${MaterialLocalizations.of(context).formatMediumDate(day)}',
+                size: size,
+                color: Theme.of(context).colorScheme.outline,
+              )
+            : null,
       ),
     );
   }

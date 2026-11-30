@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../app/router/app_routes.dart';
+
 /// What the app needs from the phone's push system. Tests use a fake;
 /// on Android the real one is Firebase Cloud Messaging.
 abstract interface class PushPlatform {
@@ -19,6 +21,17 @@ String? safeRoute(Object? route) =>
     route is String && RegExp(r'^/home(/[a-z0-9-]+)*$').hasMatch(route)
     ? route
     : null;
+
+String? pushRoute(Map<String, dynamic> data) {
+  if (data['type'] == 'announcement') {
+    final gymId = data['gymId'];
+    if (gymId is! String || !RegExp(r'^[a-z0-9-]+$').hasMatch(gymId)) {
+      return null;
+    }
+    return AppRoutes.memberAnnouncementsFor(gymId);
+  }
+  return safeRoute(data['route']);
+}
 
 class FirebasePushPlatform implements PushPlatform {
   static const _channel = AndroidNotificationChannel(
@@ -51,6 +64,10 @@ class FirebasePushPlatform implements PushPlatform {
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.createNotificationChannel(_channel);
+    final launch = await _local.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) {
+      open(launch?.notificationResponse?.payload);
+    }
     // While the app is open, Android does not show the push itself.
     FirebaseMessaging.onMessage.listen((message) {
       final notification = message.notification;
@@ -68,14 +85,14 @@ class FirebasePushPlatform implements PushPlatform {
             priority: Priority.high,
           ),
         ),
-        payload: message.data['route'],
+        payload: pushRoute(message.data),
       );
     });
     FirebaseMessaging.onMessageOpenedApp.listen(
-      (message) => open(message.data['route']),
+      (message) => open(pushRoute(message.data)),
     );
     final initial = await FirebaseMessaging.instance.getInitialMessage();
-    if (initial != null) open(initial.data['route']);
+    if (initial != null) open(pushRoute(initial.data));
   }
 
   @override

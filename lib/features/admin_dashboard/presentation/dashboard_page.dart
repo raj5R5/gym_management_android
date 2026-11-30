@@ -14,6 +14,9 @@ import '../../memberships/providers/plan_providers.dart';
 import 'circular_metric_card.dart';
 import 'dashboard_widgets.dart';
 import 'dashboard_home_widgets.dart';
+import '../../announcements/announcements.dart';
+import '../../announcements/holiday_notice.dart';
+import '../../visits/visit_repository.dart';
 import '../../gym_settings/gym_settings.dart';
 import '../../members/models/member_overview.dart';
 import '../../members/providers/member_overview_providers.dart';
@@ -34,6 +37,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   Future<void> _refresh() async {
     try {
       ref.invalidate(activePlanCountProvider);
+      ref.invalidate(ownerHolidaysProvider);
+      ref.invalidate(todayVisitsProvider);
       ref.invalidate(memberOverviewProvider);
       ref.invalidate(gymSettingsProvider);
       await Future.wait([
@@ -133,6 +138,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             children: [
               const DashboardGreeting(),
               const SizedBox(height: AppSpacing.lg),
+              const OwnerHolidayNotice(),
               const PendingClaimsBanner(),
               // The most used actions come first, before the figures.
               if (gym != null)

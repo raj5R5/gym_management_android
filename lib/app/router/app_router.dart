@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../features/announcements/announcements_page.dart';
+import '../../features/member_app/member_announcements_page.dart';
 import '../../features/branches/branches_page.dart';
 import '../../features/leads/lead_detail_page.dart';
 import '../../features/leads/leads_page.dart';
@@ -100,7 +102,20 @@ String? appRedirect(SessionState current, String path) {
         (path == AppRoutes.home && isAdmin)) {
       target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
     }
-    if (adminPath && !isAdmin) target = AppRoutes.home;
+    if (path.startsWith('${AppRoutes.memberAnnouncements}/')) {
+      final gymId = path.substring(AppRoutes.memberAnnouncements.length + 1);
+      final allowed =
+          current.identity.user.status == AccountStatus.active &&
+          current.identity.gymAccess.any(
+            (g) =>
+                g.role == AuthRole.member &&
+                g.status == AccountStatus.active &&
+                g.gymId == gymId,
+          );
+      if (!allowed) target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
+    } else if (adminPath && !isAdmin) {
+      target = AppRoutes.home;
+    }
   } else {
     if (path == '/' ||
         path == AppRoutes.startup ||
@@ -166,7 +181,17 @@ GoRouter createAppRouter({
         path: AppRoutes.signup,
         builder: (_, _) => const OwnerSignupPage(),
       ),
-      GoRoute(path: AppRoutes.home, builder: (_, _) => const RoleHome()),
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (_, _) => const RoleHome(),
+        routes: [
+          GoRoute(
+            path: 'member-announcements/:gymId',
+            builder: (_, state) =>
+                MemberAnnouncementsPage(gymId: state.pathParameters['gymId']!),
+          ),
+        ],
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AdminShell(location: state.uri.path, child: child),
@@ -318,6 +343,14 @@ GoRouter createAppRouter({
                     LeadDetailPage(leadId: state.pathParameters['leadId']!),
               ),
             ],
+          ),
+          GoRoute(
+            path: AppRoutes.announcements,
+            builder: (_, _) => const AnnouncementsPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.holidays,
+            builder: (_, _) => const HolidaysPage(),
           ),
           GoRoute(
             path: AppRoutes.notifications,

@@ -57,6 +57,8 @@ class AdminShell extends ConsumerWidget {
         location == AppRoutes.accountSecurity ||
         location == AppRoutes.joinRequests ||
         location.startsWith(AppRoutes.checkIn) ||
+        location == AppRoutes.announcements ||
+        location == AppRoutes.holidays ||
         location == AppRoutes.expenses ||
         location.startsWith(AppRoutes.leads) ||
         location.startsWith(AppRoutes.pt) ||
@@ -146,6 +148,8 @@ class AdminShell extends ConsumerWidget {
                   'Personal training': AppRoutes.pt,
                   'Plans': AppRoutes.plans,
                   'Gym QR': AppRoutes.gymQr,
+                  'Announcements': AppRoutes.announcements,
+                  'Holidays': AppRoutes.holidays,
                   'Check in': AppRoutes.checkIn,
                   'Enquiries': AppRoutes.leads,
                   'Expenses': AppRoutes.expenses,
@@ -161,6 +165,8 @@ class AdminShell extends ConsumerWidget {
                       AppRoutes.plans => Icons.card_membership_outlined,
                       AppRoutes.checkIn => Icons.how_to_reg_outlined,
                       AppRoutes.gymQr => Icons.qr_code_2,
+                      AppRoutes.announcements => Icons.campaign_outlined,
+                      AppRoutes.holidays => Icons.event_busy_outlined,
                       AppRoutes.leads => Icons.contact_phone_outlined,
                       AppRoutes.pt => Icons.sports_gymnastics_outlined,
                       AppRoutes.reports => Icons.insert_chart_outlined,
@@ -180,6 +186,8 @@ class AdminShell extends ConsumerWidget {
                             AppRoutes.more,
                             AppRoutes.checkIn,
                             AppRoutes.gymQr,
+                            AppRoutes.announcements,
+                            AppRoutes.holidays,
                             AppRoutes.leads,
                             AppRoutes.pt,
                             AppRoutes.reports,

@@ -8,11 +8,14 @@ import '../../shared/contact/member_contact.dart';
 import '../../shared/formatting/inr.dart';
 import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/page_section.dart';
+import '../announcements/announcements.dart';
+import '../announcements/holiday_notice.dart';
 import '../gym_settings/gym_settings.dart';
 import '../receipts/receipt.dart';
 import '../visits/gym_qr.dart';
 import '../visits/qr_scan_page.dart';
 import 'attendance_calendar.dart';
+import 'member_announcements_page.dart';
 import 'member_home.dart';
 
 String _date(BuildContext context, DateTime day) =>
@@ -84,6 +87,7 @@ class MemberHomePage extends ConsumerWidget {
             ref.invalidate(memberHomeProvider);
             ref.invalidate(memberPaymentsProvider);
             ref.invalidate(memberClaimsProvider);
+            ref.invalidate(memberAnnouncementsProvider);
             await ref.read(memberHomeProvider.future);
           },
           child: ListView(
@@ -145,9 +149,11 @@ class MemberHomePage extends ConsumerWidget {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
+                HolidayNotice(holidays: home.holidays, today: home.today),
                 _MembershipCard(home: home),
                 _CheckInCard(home: home),
                 _VisitsCard(home: home),
+                const MemberAnnouncementsCard(),
                 if (home.pt.isNotEmpty) _PtCard(home: home),
                 const _PaymentsCard(),
                 _GymCard(home: home),
@@ -360,7 +366,11 @@ class _VisitsCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        AttendanceCalendar(today: home.today, visited: home.calendarDays),
+        AttendanceCalendar(
+          today: home.today,
+          visited: home.calendarDays,
+          closed: home.closedDays,
+        ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           home.weekStreak == 0

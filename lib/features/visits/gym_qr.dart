@@ -69,6 +69,10 @@ class GymQrRepository {
           ? DateTime.tryParse('${details['nextCheckInAt']}')?.toLocal()
           : null;
       throw GymQrFailure(switch (code) {
+        'GYM_CLOSED_TODAY' =>
+          details is Map && details['title'] is String
+              ? 'The gym is closed today (${details['title']}).'
+              : 'The gym is closed today.',
         'CHECK_IN_TOO_SOON' => 'You checked in recently.',
         'GYM_QR_NOT_RECOGNISED' =>
           'This isn’t your gym’s current QR. Ask the front desk for the new one.',
