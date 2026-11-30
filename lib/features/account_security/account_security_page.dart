@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../auth/models/session_state.dart';
 import '../auth/providers/session_controller.dart';
 import '../auth/data/phone_auth_repository.dart'
     show indianMobileDigits, validateIndianMobile;
+import '../../core/push/push_registrar.dart';
 import 'account_security.dart';
 
 /// Phone, email, password and signed-in devices for the account.
@@ -75,6 +77,10 @@ class AccountSecurityPage extends ConsumerWidget {
           ),
           if (user.hasPassword)
             const PageSection(title: 'Password', children: [_ChangePassword()]),
+          const PageSection(
+            title: 'Notifications',
+            children: [_TestNotification()],
+          ),
           const PageSection(title: 'Signed-in devices', children: [_Devices()]),
         ],
       ],
@@ -610,6 +616,69 @@ class _PhoneNumberState extends ConsumerState<_PhoneNumber> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Checks the whole push chain: this phone, the server and Firebase.
+class _TestNotification extends ConsumerStatefulWidget {
+  const _TestNotification();
+  @override
+  ConsumerState<_TestNotification> createState() => _TestNotificationState();
+}
+
+class _TestNotificationState extends ConsumerState<_TestNotification> {
+  bool _busy = false;
+
+  Future<void> _send() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String message;
+    try {
+      final sent = await ref.read(pushRegistrarProvider).sendTest();
+      message = sent > 0
+          ? 'Sent. It should appear in a few seconds.'
+          : 'This phone is not set up for notifications. Allow notifications '
+                'for MuscleDesk in your phone settings, then try again.';
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      final code = data is Map && data['error'] is Map
+          ? data['error']['code']
+          : null;
+      message = code == 'PUSH_UNAVAILABLE'
+          ? 'Notifications are not set up on the server yet.'
+          : 'The test could not be sent. Try again later.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final available = ref.watch(pushPlatformProvider) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          available
+              ? 'Membership, dues and join request alerts come to this phone.'
+              : 'Notifications are available in the Android app.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        if (available) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('send-test-notification'),
+              onPressed: _busy ? null : _send,
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('Send test notification'),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

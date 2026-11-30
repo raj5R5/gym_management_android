@@ -97,4 +97,26 @@ void main() {
       await PushRegistrar(_Platform(), failing).register();
     },
   );
+
+  test(
+    'a test push registers this phone first and reports where it went',
+    () async {
+      final paths = <String>[];
+      final testClient = Dio()
+        ..httpClientAdapter = CallbackAdapter((options) {
+          paths.add(options.path);
+          return jsonResponse(
+            success(
+              options.path.endsWith('/test')
+                  ? {'sent': 1}
+                  : {'registered': true},
+            ),
+          );
+        });
+      expect(await PushRegistrar(null, testClient).sendTest(), 0);
+      expect(paths, isEmpty);
+      expect(await PushRegistrar(_Platform(), testClient).sendTest(), 1);
+      expect(paths, ['account/push-devices', 'account/push-devices/test']);
+    },
+  );
 }

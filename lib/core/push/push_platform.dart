@@ -90,7 +90,9 @@ class FirebasePushPlatform implements PushPlatform {
   @override
   Future<String?> token() async {
     final messaging = FirebaseMessaging.instance;
-    final id = messaging.onRegistered.first.timeout(const Duration(seconds: 20));
+    final id = messaging.onRegistered.first.timeout(
+      const Duration(seconds: 20),
+    );
     await messaging.register();
     return id;
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,8 +41,25 @@ class PushRegistrar {
         _send(next).catchError((Object _) {});
       });
     } on Object catch (error) {
-      debugPrint('Push registration skipped (${error.runtimeType}).');
+      // Firebase's code and message say why; they hold no IDs or personal data.
+      debugPrint(
+        'Push registration skipped (${error is FirebaseException ? '${error.code}: ${error.message}' : error.runtimeType}).',
+      );
     }
+  }
+
+  /// Registers this phone if needed, then asks the server to push a test.
+  /// Returns how many phones it went to; 0 means this phone is not set up.
+  Future<int> sendTest() async {
+    if (_platform == null) return 0;
+    if (_registered == null) await register();
+    final response = await _client.post<dynamic>(
+      'account/push-devices/test',
+      data: <String, Object>{},
+    );
+    final data = response.data;
+    final sent = data is Map && data['data'] is Map ? data['data']['sent'] : 0;
+    return sent is int ? sent : 0;
   }
 
   /// Before sign-out, while still signed in: this phone stops getting pushes.
