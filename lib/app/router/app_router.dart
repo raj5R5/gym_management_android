@@ -102,17 +102,12 @@ String? appRedirect(SessionState current, String path) {
         (path == AppRoutes.home && isAdmin)) {
       target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
     }
-    if (path.startsWith('${AppRoutes.memberAnnouncements}/')) {
-      final gymId = path.substring(AppRoutes.memberAnnouncements.length + 1);
-      final allowed =
-          current.identity.user.status == AccountStatus.active &&
-          current.identity.gymAccess.any(
-            (g) =>
-                g.role == AuthRole.member &&
-                g.status == AccountStatus.active &&
-                g.gymId == gymId,
-          );
-      if (!allowed) target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
+    final trainerFeed = path.startsWith('${AppRoutes.trainerAnnouncements}/');
+    if (trainerFeed || path.startsWith('${AppRoutes.memberAnnouncements}/')) {
+      final role = trainerFeed ? AuthRole.trainer : AuthRole.member;
+      if (!current.identity.hasActiveGymRole(path.split('/').last, role)) {
+        target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
+      }
     } else if (adminPath && !isAdmin) {
       target = AppRoutes.home;
     }
@@ -185,6 +180,12 @@ GoRouter createAppRouter({
         path: AppRoutes.home,
         builder: (_, _) => const RoleHome(),
         routes: [
+          GoRoute(
+            path: 'trainer-announcements/:gymId',
+            builder: (_, state) => MemberAnnouncementsPage.trainer(
+              gymId: state.pathParameters['gymId']!,
+            ),
+          ),
           GoRoute(
             path: 'member-announcements/:gymId',
             builder: (_, state) =>

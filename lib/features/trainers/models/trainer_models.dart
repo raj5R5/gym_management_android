@@ -1,5 +1,6 @@
 import '../../../shared/models/profile_models.dart';
 import '../../admin_dashboard/models/dashboard_models.dart';
+import '../../announcements/announcement_models.dart';
 export '../../../shared/models/profile_models.dart';
 
 enum TrainerStatus { active, inactive, suspended }
@@ -45,6 +46,43 @@ class TrainerProfile {
   /// Whether a login is linked; the account id itself is not retained.
   final bool hasAppAccess;
   String get name => '$firstName $lastName';
+}
+
+/// The trainer's own attendance and gym updates at one gym.
+class TrainerHome {
+  TrainerHome.fromJson(Map<String, dynamic> json)
+    : today = CalendarDate.parse(text(json, 'today')).value,
+      gymName = text(object(json['gym']), 'name'),
+      visitsThisMonth = integer(object(json['visits']), 'thisMonth'),
+      calendarDays = {
+        for (final day in object(json['visits'])['calendarDays'] as List)
+          CalendarDate.parse(day as String).value,
+      },
+      lastCheckInAt = _instant(object(json['visits']), 'lastCheckInAt'),
+      nextCheckInAt = _instant(object(json['visits']), 'nextCheckInAt'),
+      holidays = items(json['holidays'], HolidayPeriod.fromJson),
+      announcements = items(json['announcements'], MemberAnnouncement.fromJson);
+
+  static DateTime? _instant(Map<String, dynamic> visits, String key) =>
+      visits[key] == null ? null : DateTime.parse(text(visits, key)).toLocal();
+
+  final DateTime today;
+  final String gymName;
+  final int visitsThisMonth;
+  final Set<DateTime> calendarDays;
+  final DateTime? lastCheckInAt, nextCheckInAt;
+  final List<HolidayPeriod> holidays;
+  final List<MemberAnnouncement> announcements;
+}
+
+class TrainerVisit {
+  TrainerVisit.fromJson(Map<String, dynamic> json)
+    : id = text(json, 'id'),
+      checkedInAt = DateTime.parse(text(json, 'checkedInAt')).toLocal(),
+      visitDate = DateTime.parse(text(json, 'visitDate'));
+
+  final String id;
+  final DateTime checkedInAt, visitDate;
 }
 
 List<String>? parseSpecializations(Object? value) {

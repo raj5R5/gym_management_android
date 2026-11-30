@@ -4,6 +4,8 @@ import '../models/trainer_draft.dart';
 import 'trainer_failure.dart';
 
 abstract interface class TrainerRepository {
+  Future<TrainerHome> home(String gymId);
+  Future<List<TrainerVisit>> visits(String gymId, String trainerId);
   Future<TrainersPage> list(String gymId, TrainerListQuery query);
   Future<TrainerProfile> get(String gymId, String trainerId);
   Future<TrainerProfile> create(String gymId, TrainerDraft draft);
@@ -58,6 +60,22 @@ class DioTrainerRepository implements TrainerRepository {
     _scope(trainer, gymId, trainerId);
     return trainer;
   }
+
+  @override
+  Future<TrainerHome> home(String gymId) => _request(
+    () => _client.get('me/gyms/$gymId/trainer-home'),
+    (response) => TrainerHome.fromJson(object(response['data'])),
+  );
+
+  @override
+  Future<List<TrainerVisit>> visits(String gymId, String trainerId) => _request(
+    () => _client.get(
+      '${_path(gymId, trainerId)}/visits',
+      queryParameters: {'days': 30},
+    ),
+    (response) =>
+        items(object(response['data'])['items'], TrainerVisit.fromJson),
+  );
 
   @override
   Future<TrainersPage> list(String gymId, TrainerListQuery query) => _request(

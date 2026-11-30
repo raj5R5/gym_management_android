@@ -8,6 +8,8 @@ import 'package:gym_management_app/features/trainers/data/trainer_failure.dart';
 import 'package:gym_management_app/features/trainers/models/trainer_models.dart';
 import 'package:gym_management_app/features/trainers/presentation/trainer_app_access.dart';
 
+import 'package:gym_management_app/features/trainers/providers/trainer_providers.dart';
+
 import '../trainers/trainer_fakes.dart';
 import 'pt_fakes.dart';
 
@@ -58,7 +60,10 @@ class _FakeClients implements TrainerClientRepository {
 Widget _home(FakePtRepository pt, _FakeClients clients) => ptHarness(
   pt,
   const TrainerHomePage(),
-  overrides: [trainerClientRepositoryProvider.overrideWithValue(clients)],
+  overrides: [
+    trainerClientRepositoryProvider.overrideWithValue(clients),
+    trainerRepositoryProvider.overrideWithValue(FakeTrainerRepository()),
+  ],
 );
 
 void main() {
@@ -75,6 +80,13 @@ void main() {
   ) async {
     final repository = FakePtRepository(packages: [ptJson(money: false)]);
     await tester.pumpWidget(_home(repository, _FakeClients()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Log'), 250);
+    await tester.pumpAndSettle();
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Log')),
+      alignment: .5,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Riya Shah'), findsOneWidget);
     expect(find.text('3'), findsWidgets);
@@ -145,8 +157,8 @@ void main() {
     final clients = _FakeClients();
     await tester.pumpWidget(_home(FakePtRepository(packages: []), clients));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Take on'), 250);
     expect(find.text('My members · 0'), findsOneWidget);
-    await tester.ensureVisible(find.text('Take on'));
     await tester.tap(find.text('Take on'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('take-on-search')), 'as');
@@ -155,6 +167,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(clients.calls, ['search:as', 'take:m2']);
     expect(find.text('My members · 1'), findsOneWidget);
+    // Let the assignment confirmation clear the bottom row.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('Remove from my members'));
     await tester.tap(find.byTooltip('Remove from my members'));
     await tester.pumpAndSettle();

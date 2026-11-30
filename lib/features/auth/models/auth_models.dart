@@ -120,6 +120,15 @@ class AuthIdentity {
 
   final AuthUser user;
   final List<AuthGymAccess> gymAccess;
+
+  bool hasActiveGymRole(String gymId, AuthRole role) =>
+      user.status == AccountStatus.active &&
+      gymAccess.any(
+        (g) =>
+            g.gymId == gymId &&
+            g.role == role &&
+            g.status == AccountStatus.active,
+      );
 }
 
 /// Used only by the data layer. Never include credentials in UI session state.

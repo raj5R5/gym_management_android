@@ -3,6 +3,15 @@ import '../gym_join/join_gym_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/navigation/foundation_screens.dart';
+import '../../app/router/app_routes.dart';
+import '../announcements/announcements.dart';
+import '../announcements/holiday_notice.dart';
+import '../member_app/attendance_calendar.dart';
+import '../member_app/member_announcements_page.dart';
+import '../trainers/data/trainer_failure.dart';
+import '../trainers/presentation/trainer_components.dart';
+import '../trainers/providers/trainer_providers.dart';
+import '../visits/gym_check_in_card.dart';
 import '../../app/theme/design_tokens.dart';
 import '../../shared/widgets/glass.dart';
 import '../admin_dashboard/providers/dashboard_providers.dart';
@@ -96,6 +105,9 @@ class _TrainerHomePageState extends ConsumerState<TrainerHomePage> {
         ? user!.displayName!.trim().split(' ').first
         : null;
     final state = ref.watch(ptPackagesProvider(_activeQuery));
+    final gymId = ref.watch(ptGymIdProvider);
+    final homeState = ref.watch(trainerHomeProvider);
+    final home = homeState.asData?.value;
     final rows = state.asData?.value;
     final left = rows?.fold<int>(0, (sum, pkg) => sum + pkg.sessionsLeft);
     return Scaffold(
@@ -104,7 +116,20 @@ class _TrainerHomePageState extends ConsumerState<TrainerHomePage> {
           onRefresh: () async {
             ref.invalidate(ptPackagesProvider(_activeQuery));
             ref.invalidate(myClientsProvider);
-            await ref.read(ptPackagesProvider(_activeQuery).future);
+            ref.invalidate(trainerHomeProvider);
+            if (gymId != null) {
+              ref.invalidate(trainerAnnouncementsProvider(gymId));
+            }
+            try {
+              await Future.wait<Object?>([
+                ref.read(trainerHomeProvider.future),
+                ref.read(ptPackagesProvider(_activeQuery).future),
+              ]);
+            } on TrainerFailure {
+              // Each section renders its own error and retry action.
+            } on PtFailure {
+              // PT packages and assignments render their own failures.
+            }
           },
           child: ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -131,6 +156,54 @@ class _TrainerHomePageState extends ConsumerState<TrainerHomePage> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              if (home != null && gymId != null) ...[
+                Text(home.gymName, style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.sm),
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      GymCheckInCard(
+                        top: 0,
+                        visitedToday: home.calendarDays.contains(home.today),
+                        lastCheckInAt: home.lastCheckInAt,
+                        nextCheckInAt: home.nextCheckInAt,
+                      ),
+                      PageSection(
+                        top: AppSpacing.lg,
+                        title: 'Your visits',
+                        children: [
+                          Text('${home.visitsThisMonth} this month'),
+                          const SizedBox(height: AppSpacing.sm),
+                          AttendanceCalendar(
+                            today: home.today,
+                            visited: home.calendarDays,
+                            closed: {
+                              for (final holiday in home.holidays)
+                                ...holiday.closedDays,
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                HolidayNotice(holidays: home.holidays, today: home.today),
+                AnnouncementsCard(
+                  route: AppRoutes.trainerAnnouncementsFor(gymId),
+                  child: AnnouncementRows(
+                    items: home.announcements,
+                    preview: true,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ] else if (homeState.hasError)
+                TrainerError(
+                  error: homeState.error,
+                  retry: () => ref.invalidate(trainerHomeProvider),
+                )
+              else if (homeState.isLoading)
+                const LinearProgressIndicator(),
               GlassCard(
                 child: Row(
                   children: [

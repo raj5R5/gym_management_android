@@ -69,6 +69,11 @@ class AnnouncementsRepository {
   Future<List<MemberAnnouncement>> memberAnnouncements(String gymId) =>
       _list('me/gyms/$gymId/announcements', MemberAnnouncement.fromJson);
 
+  Future<List<MemberAnnouncement>> trainerAnnouncements(String gymId) => _list(
+    'me/gyms/$gymId/trainer-announcements',
+    MemberAnnouncement.fromJson,
+  );
+
   Future<Announcement> createAnnouncement(
     String gymId, {
     required String title,
@@ -152,5 +157,13 @@ final memberAnnouncementsProvider = FutureProvider.autoDispose
     .family<List<MemberAnnouncement>, String>(
       (ref, gymId) =>
           ref.watch(announcementsRepositoryProvider).memberAnnouncements(gymId),
+      retry: (_, _) => null,
+    );
+
+final trainerAnnouncementsProvider = FutureProvider.autoDispose
+    .family<List<MemberAnnouncement>, String>(
+      (ref, gymId) => ref
+          .watch(announcementsRepositoryProvider)
+          .trainerAnnouncements(gymId),
       retry: (_, _) => null,
     );

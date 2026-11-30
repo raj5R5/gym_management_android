@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../admin_dashboard/providers/dashboard_providers.dart';
 import '../auth/data/auth_failure.dart';
+import '../auth/models/auth_models.dart';
 import '../auth/providers/auth_providers.dart';
 
 /// The text inside a gym's check-in QR: muscledesk://gym/<code>.
@@ -24,15 +25,17 @@ class GymQr {
   final String? joinCode;
 }
 
-/// A member's own check-in, as the server recorded it.
+/// A member or trainer's own check-in, as the server recorded it.
 class SelfCheckIn {
   const SelfCheckIn({
     required this.gymName,
+    required this.role,
     required this.checkedInAt,
     required this.nextCheckInAt,
   });
   final String gymName;
   final DateTime checkedInAt, nextCheckInAt;
+  final AuthRole role;
 }
 
 class GymQrFailure implements Exception {
@@ -114,17 +117,31 @@ class GymQrRepository {
     ),
   );
 
-  /// The member scanned [code] at the gym.
+  /// The signed-in user scanned [code] at the gym.
   Future<SelfCheckIn> checkIn(String code) async {
     final data = await _call(
       () => _client.post<dynamic>('me/check-in', data: {'code': code}),
     );
-    final visit = data['visit'] as Map;
-    return SelfCheckIn(
-      gymName: data['gymName'] as String,
-      checkedInAt: DateTime.parse(visit['checkedInAt'] as String).toLocal(),
-      nextCheckInAt: DateTime.parse(data['nextCheckInAt'] as String).toLocal(),
-    );
+    try {
+      final visit = data['visit'] as Map;
+      return SelfCheckIn(
+        gymName: data['gymName'] as String,
+        // Earlier member check-in responses omitted the role.
+        role: switch (data['role']) {
+          'trainer' => AuthRole.trainer,
+          'member' || null => AuthRole.member,
+          _ => throw const FormatException('Unexpected check-in role.'),
+        },
+        checkedInAt: DateTime.parse(visit['checkedInAt'] as String).toLocal(),
+        nextCheckInAt: DateTime.parse(
+          data['nextCheckInAt'] as String,
+        ).toLocal(),
+      );
+    } on TypeError {
+      throw const GymQrFailure('The server returned unexpected data.');
+    } on FormatException {
+      throw const GymQrFailure('The server returned unexpected data.');
+    }
   }
 
   /// Someone not in the gym scanned its QR: the gym and its join code.

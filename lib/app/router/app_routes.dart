@@ -35,6 +35,9 @@ abstract final class AppRoutes {
   static const memberAnnouncements = '/home/member-announcements';
   static String memberAnnouncementsFor(String gymId) =>
       '$memberAnnouncements/$gymId';
+  static const trainerAnnouncements = '/home/trainer-announcements';
+  static String trainerAnnouncementsFor(String gymId) =>
+      '$trainerAnnouncements/$gymId';
   static const gymQr = '/home/check-in/qr';
   static const todayVisits = '/home/check-in/today';
 }

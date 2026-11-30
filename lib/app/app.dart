@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/push/push_registrar.dart';
 import '../features/announcements/announcements.dart';
 import '../features/auth/data/auth_failure.dart';
+import '../features/auth/models/auth_models.dart';
 import '../features/auth/models/session_state.dart';
 import '../features/auth/providers/session_controller.dart';
 import 'router/app_router.dart';
@@ -35,7 +36,13 @@ class _GymAppState extends ConsumerState<GymApp> {
         return;
       }
       final gymId = route.substring(AppRoutes.memberAnnouncements.length + 1);
-      ref.invalidate(memberAnnouncementsProvider(gymId));
+      if (session is SessionAuthenticated &&
+          session.identity.hasActiveGymRole(gymId, AuthRole.trainer)) {
+        ref.invalidate(trainerAnnouncementsProvider(gymId));
+        route = AppRoutes.trainerAnnouncementsFor(gymId);
+      } else {
+        ref.invalidate(memberAnnouncementsProvider(gymId));
+      }
     }
     ref.read(appRouterProvider).go(route);
   }

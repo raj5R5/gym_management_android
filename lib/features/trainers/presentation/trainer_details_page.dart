@@ -35,6 +35,7 @@ class TrainerDetailsPage extends ConsumerWidget {
     final trainer = state.asData?.value;
     Future<void> refresh() async {
       ref.invalidate(trainerDetailProvider(scope));
+      ref.invalidate(trainerVisitsProvider(scope));
       try {
         await ref.read(trainerDetailProvider(scope).future);
       } on TrainerFailure {
@@ -192,6 +193,7 @@ class TrainerDetailsPage extends ConsumerWidget {
           ],
           if (trainer != null && !state.isLoading && !state.hasError) ...[
             const SizedBox(height: 12),
+            _TrainerAttendance(scope: scope),
             TrainerAppAccessCard(
               gymId: scope.gymId,
               trainer: trainer,
@@ -200,6 +202,44 @@ class TrainerDetailsPage extends ConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _TrainerAttendance extends ConsumerWidget {
+  const _TrainerAttendance({required this.scope});
+  final TrainerScope scope;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = trainerVisitsProvider(scope);
+    final words = MaterialLocalizations.of(context);
+    return ProfileSection(
+      title: 'Attendance',
+      children: [
+        ref
+            .watch(provider)
+            .when(
+              loading: () => const LinearProgressIndicator(),
+              error: (error, _) => TrainerError(
+                error: error,
+                retry: () => ref.invalidate(provider),
+              ),
+              data: (visits) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${visits.length} ${visits.length == 1 ? 'check-in' : 'check-ins'} in the last 30 days',
+                  ),
+                  for (final visit in visits)
+                    IconLabel(
+                      '${words.formatMediumDate(visit.checkedInAt)} · ${words.formatTimeOfDay(TimeOfDay.fromDateTime(visit.checkedInAt))}',
+                      icon: Icons.event_available_outlined,
+                    ),
+                ],
+              ),
+            ),
+      ],
     );
   }
 }

@@ -12,8 +12,7 @@ import '../announcements/announcements.dart';
 import '../announcements/holiday_notice.dart';
 import '../gym_settings/gym_settings.dart';
 import '../receipts/receipt.dart';
-import '../visits/gym_qr.dart';
-import '../visits/qr_scan_page.dart';
+import '../visits/gym_check_in_card.dart';
 import 'attendance_calendar.dart';
 import 'member_announcements_page.dart';
 import 'member_home.dart';
@@ -151,7 +150,11 @@ class MemberHomePage extends ConsumerWidget {
               else ...[
                 HolidayNotice(holidays: home.holidays, today: home.today),
                 _MembershipCard(home: home),
-                _CheckInCard(home: home),
+                GymCheckInCard(
+                  lastCheckInAt: home.lastCheckInAt,
+                  nextCheckInAt: home.nextCheckInAt,
+                  visitedToday: home.visitedToday,
+                ),
                 _VisitsCard(home: home),
                 const MemberAnnouncementsCard(),
                 if (home.pt.isNotEmpty) _PtCard(home: home),
@@ -216,113 +219,6 @@ class _MembershipCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Check in by scanning the QR at the front desk; once every 6 hours.
-class _CheckInCard extends ConsumerStatefulWidget {
-  const _CheckInCard({required this.home});
-  final MemberHome home;
-  @override
-  ConsumerState<_CheckInCard> createState() => _CheckInCardState();
-}
-
-class _CheckInCardState extends ConsumerState<_CheckInCard> {
-  bool _busy = false;
-
-  static String _time(DateTime at, MaterialLocalizations words) {
-    final now = DateTime.now();
-    final time = words.formatTimeOfDay(TimeOfDay.fromDateTime(at));
-    final sameDay =
-        at.year == now.year && at.month == now.month && at.day == now.day;
-    return sameDay ? time : '$time, ${words.formatShortMonthDay(at)}';
-  }
-
-  Future<void> _scan() async {
-    if (_busy) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final container = ProviderScope.containerOf(context, listen: false);
-    // Read now: the card may scroll away and be disposed while the scan sends.
-    final words = MaterialLocalizations.of(context);
-    final raw = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => const Scaffold(
-          body: QrScanPage(prompt: 'Point the camera at the gym’s QR code'),
-        ),
-      ),
-    );
-    if (raw == null || !mounted) return;
-    final code = GymQrCode.codeFrom(raw);
-    if (code == null) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'That isn’t a gym check-in QR. Scan the one at the front desk.',
-          ),
-        ),
-      );
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final done = await container.read(gymQrRepositoryProvider).checkIn(code);
-      HapticFeedback.mediumImpact();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Checked in at ${done.gymName} at ${_time(done.checkedInAt, words)}. Have a good session!',
-          ),
-        ),
-      );
-      container.invalidate(memberHomeProvider);
-    } on GymQrFailure catch (failure) {
-      final next = failure.nextCheckInAt;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            next == null
-                ? failure.message
-                : '${failure.message} You can check in again after ${_time(next, words)}.',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final words = MaterialLocalizations.of(context);
-    final theme = Theme.of(context);
-    final last = widget.home.lastCheckInAt;
-    final next = widget.home.nextCheckInAt;
-    final waiting = next != null && next.isAfter(DateTime.now());
-    return PageSection(
-      title: 'Check in',
-      trailing: widget.home.visitedToday
-          ? const Chip(
-              avatar: Icon(Icons.check, size: 16),
-              label: Text('In today'),
-            )
-          : null,
-      children: [
-        Text(
-          waiting && last != null
-              ? 'Checked in at ${_time(last, words)}. You can check in again after ${_time(next, words)}.'
-              : 'At the gym? Scan the QR at the front desk to check in.',
-          style: theme.textTheme.bodyMedium,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        FilledButton.icon(
-          key: const ValueKey('scan-gym-qr'),
-          onPressed: _busy ? null : _scan,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.qr_code_scanner),
-          label: Text(_busy ? 'Checking in…' : 'Scan gym QR'),
-        ),
-      ],
     );
   }
 }

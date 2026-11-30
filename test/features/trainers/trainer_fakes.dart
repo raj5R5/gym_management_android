@@ -39,6 +39,23 @@ class FakeTrainerRepository implements TrainerRepository {
   }
 
   @override
+  Future<TrainerHome> home(String gymId) async => TrainerHome.fromJson({
+    'today': '2026-11-30',
+    'gym': {'name': 'Iron Den'},
+    'visits': {
+      'thisMonth': 0,
+      'calendarDays': [],
+      'lastCheckInAt': null,
+      'nextCheckInAt': null,
+    },
+    'announcements': [],
+    'holidays': [],
+  });
+
+  @override
+  Future<List<TrainerVisit>> visits(String gymId, String trainerId) async => [];
+
+  @override
   Future<TrainersPage> list(String gymId, TrainerListQuery query) async {
     listCalls.add((gymId: gymId, query: query));
     _check();

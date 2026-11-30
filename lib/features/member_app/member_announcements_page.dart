@@ -8,6 +8,9 @@ import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/page_section.dart';
 import '../announcements/announcement_models.dart';
 import '../announcements/announcements.dart';
+import '../auth/models/auth_models.dart';
+import '../auth/models/session_state.dart';
+import '../auth/providers/session_controller.dart';
 import 'member_home.dart';
 
 class MemberAnnouncementsCard extends ConsumerWidget {
@@ -17,6 +20,27 @@ class MemberAnnouncementsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gymId = ref.watch(memberGymIdProvider);
     if (gymId == null) return const SizedBox.shrink();
+    return AnnouncementsCard(
+      route: AppRoutes.memberAnnouncementsFor(gymId),
+      child: _AnnouncementFeed(
+        provider: memberAnnouncementsProvider(gymId),
+        preview: true,
+      ),
+    );
+  }
+}
+
+class AnnouncementsCard extends StatelessWidget {
+  const AnnouncementsCard({
+    super.key,
+    required this.route,
+    required this.child,
+  });
+  final String route;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.lg),
       child: GlassCard(
@@ -24,11 +48,10 @@ class MemberAnnouncementsCard extends ConsumerWidget {
           top: 0,
           title: 'Announcements',
           trailing: TextButton(
-            onPressed: () =>
-                context.push(AppRoutes.memberAnnouncementsFor(gymId)),
+            onPressed: () => context.push(route),
             child: const Text('See all'),
           ),
-          children: [_MemberFeed(gymId: gymId, preview: true)],
+          children: [child],
         ),
       ),
     );
@@ -36,19 +59,29 @@ class MemberAnnouncementsCard extends ConsumerWidget {
 }
 
 class MemberAnnouncementsPage extends ConsumerWidget {
-  const MemberAnnouncementsPage({super.key, required this.gymId});
+  const MemberAnnouncementsPage({super.key, required this.gymId})
+    : trainer = false;
+  const MemberAnnouncementsPage.trainer({super.key, required this.gymId})
+    : trainer = true;
   final String gymId;
+  final bool trainer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final allowed = ref.watch(memberGymsProvider).any((g) => g.gymId == gymId);
+    final session = trainer ? ref.watch(sessionControllerProvider) : null;
+    final allowed = trainer
+        ? session is SessionAuthenticated &&
+              session.identity.hasActiveGymRole(gymId, AuthRole.trainer)
+        : ref.watch(memberGymsProvider).any((g) => g.gymId == gymId);
+    final provider = trainer
+        ? trainerAnnouncementsProvider(gymId)
+        : memberAnnouncementsProvider(gymId);
     return Scaffold(
       appBar: AppBar(title: const Text('Announcements')),
       body: SafeArea(
         child: allowed
             ? RefreshIndicator(
                 onRefresh: () async {
-                  final provider = memberAnnouncementsProvider(gymId);
                   ref.invalidate(provider);
                   try {
                     await ref.read(provider.future);
@@ -59,7 +92,7 @@ class MemberAnnouncementsPage extends ConsumerWidget {
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  children: [_MemberFeed(gymId: gymId)],
+                  children: [_AnnouncementFeed(provider: provider)],
                 ),
               )
             : const SizedBox.shrink(),
@@ -68,14 +101,13 @@ class MemberAnnouncementsPage extends ConsumerWidget {
   }
 }
 
-class _MemberFeed extends ConsumerWidget {
-  const _MemberFeed({required this.gymId, this.preview = false});
-  final String gymId;
+class _AnnouncementFeed extends ConsumerWidget {
+  const _AnnouncementFeed({required this.provider, this.preview = false});
+  final FutureProvider<List<MemberAnnouncement>> provider;
   final bool preview;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = memberAnnouncementsProvider(gymId);
     return ref
         .watch(provider)
         .when(
@@ -93,16 +125,29 @@ class _MemberFeed extends ConsumerWidget {
               ),
             ],
           ),
-          data: (items) => items.isEmpty
-              ? const Text('No announcements yet.')
-              : SeparatedRows(
-                  children: [
-                    for (final item in preview ? items.take(3) : items)
-                      _Entry(item: item, preview: preview),
-                  ],
-                ),
+          data: (items) => AnnouncementRows(items: items, preview: preview),
         );
   }
+}
+
+class AnnouncementRows extends StatelessWidget {
+  const AnnouncementRows({
+    super.key,
+    required this.items,
+    required this.preview,
+  });
+  final List<MemberAnnouncement> items;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => items.isEmpty
+      ? const Text('No announcements yet.')
+      : SeparatedRows(
+          children: [
+            for (final item in preview ? items.take(3) : items)
+              _Entry(item: item, preview: preview),
+          ],
+        );
 }
 
 class _Entry extends StatelessWidget {

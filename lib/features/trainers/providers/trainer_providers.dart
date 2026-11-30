@@ -3,6 +3,7 @@ import '../../admin_dashboard/providers/dashboard_providers.dart';
 import '../../auth/models/session_state.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../auth/providers/session_controller.dart';
+import '../../personal_training/pt.dart';
 import '../data/trainer_failure.dart';
 import '../data/trainer_repository.dart';
 import '../models/trainer_draft.dart';
@@ -16,6 +17,20 @@ bool matchesScope(AdminGymContext? context, TrainerScope scope) =>
 final trainerRepositoryProvider = Provider<TrainerRepository>(
   (ref) => DioTrainerRepository(ref.watch(authenticatedApiClientProvider)),
 );
+
+final trainerHomeProvider = FutureProvider.autoDispose<TrainerHome?>((ref) {
+  final gymId = ref.watch(ptGymIdProvider);
+  if (gymId == null) return null;
+  return ref.watch(trainerRepositoryProvider).home(gymId);
+}, retry: (_, _) => null);
+
+final trainerVisitsProvider = FutureProvider.autoDispose
+    .family<List<TrainerVisit>, TrainerScope>((ref, scope) {
+      if (!matchesScope(ref.watch(adminGymProvider), scope)) return const [];
+      return ref
+          .watch(trainerRepositoryProvider)
+          .visits(scope.gymId, scope.trainerId);
+    }, retry: (_, _) => null);
 
 class TrainerQueryController extends Notifier<TrainerListQuery> {
   @override
