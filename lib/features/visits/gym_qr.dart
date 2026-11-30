@@ -73,8 +73,16 @@ class GymQrRepository {
         'GYM_QR_NOT_RECOGNISED' =>
           'This isn’t your gym’s current QR. Ask the front desk for the new one.',
         'NOT_A_MEMBER_HERE' => 'You are not an active member of this gym.',
-        'MEMBERSHIP_NOT_ACTIVE' =>
-          'Your membership is not active. Renew at the front desk to check in.',
+        'MEMBERSHIP_NOT_ACTIVE' => switch (details is Map
+            ? details['membershipState']
+            : null) {
+          'frozen' =>
+            'Your membership is frozen${details is Map && details['frozenUntil'] is String ? ' until ${details['frozenUntil']}' : ''}. Ask the front desk to unfreeze it.',
+          'upcoming' =>
+            'Your membership hasn’t started yet. You can check in from its start date.',
+          _ =>
+            'Your membership is not active. Renew at the front desk to check in.',
+        },
         _ => AuthFailure.fromDio(error).message,
       }, nextCheckInAt: next);
     } on TypeError {

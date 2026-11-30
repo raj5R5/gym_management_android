@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,9 @@ const code = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
 class _Qr extends GymQrRepository {
   _Qr() : super(Dio());
   final calls = <String>[];
+
+  /// When set, the reset waits for this before answering.
+  Completer<void>? holdReset;
   var current = 'muscledesk://gym/$code';
   @override
   Future<GymQr> gymQr(String gymId) async {
@@ -25,6 +30,7 @@ class _Qr extends GymQrRepository {
   @override
   Future<GymQr> resetGymQr(String gymId) async {
     calls.add('reset:$gymId');
+    await holdReset?.future;
     current = 'muscledesk://gym/${'Z' * 32}';
     return GymQr(qr: current, gymName: 'Iron Den', joinCode: '78FJJQ');
   }
@@ -87,6 +93,20 @@ void main() {
       'You are not an active member of this gym.',
     );
     expect((await refusal('MEMBERSHIP_NOT_ACTIVE')).message, contains('Renew'));
+    // A paused or not-yet-started plan is paid: do not tell them to renew.
+    expect(
+      (await refusal('MEMBERSHIP_NOT_ACTIVE', {
+        'membershipState': 'frozen',
+        'frozenUntil': '2026-12-15',
+      })).message,
+      'Your membership is frozen until 2026-12-15. Ask the front desk to unfreeze it.',
+    );
+    expect(
+      (await refusal('MEMBERSHIP_NOT_ACTIVE', {
+        'membershipState': 'upcoming',
+      })).message,
+      contains('hasn’t started yet'),
+    );
     expect(
       (await refusal('GYM_QR_NOT_RECOGNISED')).message,
       contains('current QR'),
@@ -115,7 +135,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('2 visits in the last 20 weeks'), findsOneWidget);
+    expect(find.text('2 days at the gym in the last 20 weeks'), findsOneWidget);
     expect(
       find.byKey(
         ValueKey('visited-${today.toIso8601String().substring(0, 10)}'),
@@ -164,8 +184,60 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Make new QR'));
     await tester.pumpAndSettle();
-    expect(qr.calls, ['get:g1', 'reset:g1', 'get:g1']);
-    expect(find.byKey(const ValueKey('gym-qr')), findsOneWidget);
+    // The new QR shows straight from the reset, so Print never uses the old one.
+    expect(qr.calls, ['get:g1', 'reset:g1']);
+    expect(
+      find.byKey(ValueKey('gym-qr:muscledesk://gym/${'Z' * 32}')),
+      findsOneWidget,
+    );
+    expect(find.byKey(ValueKey('gym-qr:muscledesk://gym/$code')), findsNothing);
+  });
+
+  testWidgets('leaving while a new QR is made still reports it as made', (
+    tester,
+  ) async {
+    final qr = _Qr()..holdReset = Completer<void>();
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          gymQrRepositoryProvider.overrideWithValue(qr),
+          adminGymProvider.overrideWithBuild(
+            (ref, _) => (userId: 'u1', gymId: 'g1'),
+          ),
+        ],
+        child: MaterialApp(
+          navigatorKey: navigator,
+          theme: AppTheme.dark,
+          home: const Scaffold(body: Text('Dashboard')),
+        ),
+      ),
+    );
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: GymQrPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('reset-gym-qr')),
+      200,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reset-gym-qr')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make new QR'));
+    await tester.pump();
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    qr.holdReset!.complete();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('New QR ready. Print it to replace the old one.'),
+      findsOneWidget,
+    );
+    expect(find.text('The QR could not be replaced. Try again.'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('the poster is a one-page PDF', () async {

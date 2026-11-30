@@ -40,7 +40,8 @@ class AttendanceCalendar extends StatelessWidget {
         .where((day) => !day.isBefore(start) && !day.isAfter(today))
         .length;
     return Semantics(
-      label: '$count visits in the last $weeks weeks',
+      label:
+          '$count ${count == 1 ? 'day' : 'days'} at the gym in the last $weeks weeks',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -78,7 +79,7 @@ class AttendanceCalendar extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '$count ${count == 1 ? 'visit' : 'visits'} in the last $weeks weeks',
+            '$count ${count == 1 ? 'day' : 'days'} at the gym in the last $weeks weeks',
             style: theme.textTheme.bodySmall,
           ),
         ],

@@ -97,6 +97,10 @@ class GymQrPage extends ConsumerStatefulWidget {
 class _GymQrPageState extends ConsumerState<GymQrPage> {
   bool _busy = false;
 
+  /// The QR a reset just returned. Shown at once, so Print and Share can
+  /// never use the old QR that stopped working.
+  GymQr? _replaced;
+
   Future<void> _run(Future<void> Function() action, String failure) async {
     if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -124,16 +128,17 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
       destructive: true,
     );
     if (!ok || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(gymQrRepositoryProvider);
     await _run(() async {
-      await ref.read(gymQrRepositoryProvider).resetGymQr(gym.gymId);
-      ref.invalidate(ownerGymQrProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('New QR ready. Print it to replace the old one.'),
-          ),
-        );
-      }
+      final fresh = await repository.resetGymQr(gym.gymId);
+      // The owner may have left the page; the new QR still worked.
+      if (mounted) setState(() => _replaced = fresh);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('New QR ready. Print it to replace the old one.'),
+        ),
+      );
     }, 'The QR could not be replaced. Try again.');
   }
 
@@ -141,7 +146,7 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final state = ref.watch(ownerGymQrProvider);
-    final qr = state.asData?.value;
+    final qr = _replaced ?? state.asData?.value;
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
@@ -157,7 +162,7 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
             Expanded(child: Text('Gym QR', style: theme.textTheme.titleLarge)),
           ],
         ),
-        if (state.hasError)
+        if (state.hasError && qr == null)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
@@ -183,6 +188,7 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
               color: Colors.white,
               padding: const EdgeInsets.all(AppSpacing.lg),
               child: SizedBox.square(
+                key: ValueKey('gym-qr:${qr.qr}'),
                 dimension: 240,
                 child: QrImageView(
                   key: const ValueKey('gym-qr'),

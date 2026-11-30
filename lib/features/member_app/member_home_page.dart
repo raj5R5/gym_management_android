@@ -225,22 +225,20 @@ class _CheckInCard extends ConsumerStatefulWidget {
 class _CheckInCardState extends ConsumerState<_CheckInCard> {
   bool _busy = false;
 
-  String _time(DateTime at) {
+  static String _time(DateTime at, MaterialLocalizations words) {
     final now = DateTime.now();
-    final time = MaterialLocalizations.of(
-      context,
-    ).formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    final time = words.formatTimeOfDay(TimeOfDay.fromDateTime(at));
     final sameDay =
         at.year == now.year && at.month == now.month && at.day == now.day;
-    return sameDay
-        ? time
-        : '$time, ${MaterialLocalizations.of(context).formatShortMonthDay(at)}';
+    return sameDay ? time : '$time, ${words.formatShortMonthDay(at)}';
   }
 
   Future<void> _scan() async {
     if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
+    // Read now: the card may scroll away and be disposed while the scan sends.
+    final words = MaterialLocalizations.of(context);
     final raw = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         builder: (_) => const Scaffold(
@@ -267,7 +265,7 @@ class _CheckInCardState extends ConsumerState<_CheckInCard> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Checked in at ${done.gymName} at ${_time(done.checkedInAt)}. Have a good session!',
+            'Checked in at ${done.gymName} at ${_time(done.checkedInAt, words)}. Have a good session!',
           ),
         ),
       );
@@ -279,7 +277,7 @@ class _CheckInCardState extends ConsumerState<_CheckInCard> {
           content: Text(
             next == null
                 ? failure.message
-                : '${failure.message} You can check in again after ${_time(next)}.',
+                : '${failure.message} You can check in again after ${_time(next, words)}.',
           ),
         ),
       );
@@ -290,6 +288,7 @@ class _CheckInCardState extends ConsumerState<_CheckInCard> {
 
   @override
   Widget build(BuildContext context) {
+    final words = MaterialLocalizations.of(context);
     final theme = Theme.of(context);
     final last = widget.home.lastCheckInAt;
     final next = widget.home.nextCheckInAt;
@@ -305,7 +304,7 @@ class _CheckInCardState extends ConsumerState<_CheckInCard> {
       children: [
         Text(
           waiting && last != null
-              ? 'Checked in at ${_time(last)}. You can check in again after ${_time(next)}.'
+              ? 'Checked in at ${_time(last, words)}. You can check in again after ${_time(next, words)}.'
               : 'At the gym? Scan the QR at the front desk to check in.',
           style: theme.textTheme.bodyMedium,
         ),
