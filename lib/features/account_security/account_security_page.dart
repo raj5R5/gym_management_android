@@ -635,11 +635,15 @@ class _TestNotificationState extends ConsumerState<_TestNotification> {
     setState(() => _busy = true);
     String message;
     try {
-      final sent = await ref.read(pushRegistrarProvider).sendTest();
-      message = sent > 0
+      final result = await ref.read(pushRegistrarProvider).sendTest();
+      message = result.sent > 0
           ? 'Sent. It should appear in a few seconds.'
-          : 'This phone is not set up for notifications. Allow notifications '
-                'for MuscleDesk in your phone settings, then try again.';
+          : result.phones == 0
+          ? 'This phone is not set up for notifications. Allow notifications '
+                'for MuscleDesk in your phone settings, then try again.'
+          : 'Firebase did not accept the notification'
+                '${result.codes.isEmpty ? '' : ' (${result.codes.join(', ')})'}. '
+                'Try again later.';
     } on DioException catch (error) {
       final data = error.response?.data;
       final code = data is Map && data['error'] is Map

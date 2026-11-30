@@ -108,14 +108,16 @@ void main() {
           return jsonResponse(
             success(
               options.path.endsWith('/test')
-                  ? {'sent': 1}
+                  ? {'sent': 1, 'phones': 1, 'failed': 0, 'codes': <String>[]}
                   : {'registered': true},
             ),
           );
         });
-      expect(await PushRegistrar(null, testClient).sendTest(), 0);
+      expect((await PushRegistrar(null, testClient).sendTest()).phones, 0);
       expect(paths, isEmpty);
-      expect(await PushRegistrar(_Platform(), testClient).sendTest(), 1);
+      final result = await PushRegistrar(_Platform(), testClient).sendTest();
+      expect(result.sent, 1);
+      expect(result.phones, 1);
       expect(paths, ['account/push-devices', 'account/push-devices/test']);
     },
   );

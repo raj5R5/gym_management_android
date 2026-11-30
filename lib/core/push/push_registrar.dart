@@ -8,6 +8,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/providers/auth_providers.dart';
 import 'push_platform.dart';
 
+/// What a test push did: phones registered, sent, and Firebase's error codes.
+class PushTestResult {
+  const PushTestResult({
+    required this.phones,
+    required this.sent,
+    this.codes = const [],
+  });
+  final int phones, sent;
+  final List<String> codes;
+}
+
 /// Null where pushes are not set up (tests, iPhone until Apple push is added).
 final pushPlatformProvider = Provider<PushPlatform?>((ref) => null);
 
@@ -49,17 +60,24 @@ class PushRegistrar {
   }
 
   /// Registers this phone if needed, then asks the server to push a test.
-  /// Returns how many phones it went to; 0 means this phone is not set up.
-  Future<int> sendTest() async {
-    if (_platform == null) return 0;
+  Future<PushTestResult> sendTest() async {
+    if (_platform == null) return const PushTestResult(phones: 0, sent: 0);
     if (_registered == null) await register();
     final response = await _client.post<dynamic>(
       'account/push-devices/test',
       data: <String, Object>{},
     );
-    final data = response.data;
-    final sent = data is Map && data['data'] is Map ? data['data']['sent'] : 0;
-    return sent is int ? sent : 0;
+    final body = response.data;
+    final data = body is Map && body['data'] is Map ? body['data'] as Map : {};
+    int count(String key) => data[key] is int ? data[key] as int : 0;
+    return PushTestResult(
+      phones: count('phones'),
+      sent: count('sent'),
+      codes: [
+        for (final code in (data['codes'] as List?) ?? const [])
+          if (code is String) code,
+      ],
+    );
   }
 
   /// Before sign-out, while still signed in: this phone stops getting pushes.
