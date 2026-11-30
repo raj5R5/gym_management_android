@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:typed_data';
 import 'package:gym_management_app/features/owner_profile/owner_signup_photo.dart';
 import '../members/photo_test_support.dart' show photoBytes;
@@ -170,11 +171,11 @@ void main() {
     await tester.ensureVisible(find.text('Sign in with email and password'));
     await tester.tap(find.text('Sign in with email and password'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Sign Up'));
-    await tester.tap(find.text('Sign Up'));
+    await tester.ensureVisible(find.text('Create a gym owner account'));
+    await tester.tap(find.text('Create a gym owner account'));
     await tester.pumpAndSettle();
     expect(
-      container.read(appRouterProvider).routeInformationProvider.value.uri.path,
+      GoRouterState.of(tester.element(find.byType(OwnerSignupPage))).uri.path,
       AppRoutes.signup,
     );
     expect(find.byType(TextFormField), findsNWidgets(6));
@@ -182,6 +183,12 @@ void main() {
       container.read(sessionControllerProvider),
       isA<SessionUnauthenticated>(),
     );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Create a gym owner account'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with email and password'), findsOneWidget);
   });
   testWidgets(
     'required fields show specific messages without network submission',

@@ -65,7 +65,7 @@ abstract final class ReminderMessages {
       'We miss you at the gym. Renew to get back on track.${_sign(gymName)}';
 }
 
-Future<void> openExternal(BuildContext context, Uri uri, String failure) async {
+Future<bool> openExternal(BuildContext context, Uri uri, String failure) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
   var opened = false;
   try {
@@ -76,12 +76,13 @@ Future<void> openExternal(BuildContext context, Uri uri, String failure) async {
   if (!opened) {
     messenger?.showSnackBar(SnackBar(content: Text(failure)));
   }
+  return opened;
 }
 
 Future<void> callMember(BuildContext context, String phone) =>
     openExternal(context, callUri(phone), 'Could not open the phone app.');
 
-Future<void> whatsappMember(
+Future<bool> whatsappMember(
   BuildContext context,
   String phone,
   String message,
@@ -92,7 +93,7 @@ Future<void> whatsappMember(
         content: Text('This phone number can’t be used for WhatsApp.'),
       ),
     );
-    return Future.value();
+    return Future.value(false);
   }
   return openExternal(
     context,

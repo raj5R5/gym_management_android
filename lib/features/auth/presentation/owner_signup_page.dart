@@ -216,7 +216,9 @@ class _OwnerSignupPageState extends ConsumerState<OwnerSignupPage> {
           tooltip: 'Back to Login',
           onPressed: _busy || _photoBusy
               ? null
-              : () => context.go(AppRoutes.login),
+              : () => context.canPop()
+                    ? context.pop()
+                    : context.go(AppRoutes.login),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
@@ -467,7 +469,9 @@ class _OwnerSignupPageState extends ConsumerState<OwnerSignupPage> {
                         TextButton(
                           onPressed: _busy || _photoBusy
                               ? null
-                              : () => context.go(AppRoutes.login),
+                              : () => context.canPop()
+                                    ? context.pop()
+                                    : context.go(AppRoutes.login),
                           child: const Text('Already have an account? Sign in'),
                         ),
                         PrivacySupportLink(enabled: !_busy && !_photoBusy),

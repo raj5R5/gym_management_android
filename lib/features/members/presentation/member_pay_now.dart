@@ -40,6 +40,7 @@ class _MemberPayNowState extends ConsumerState<MemberPayNow> {
           ? due.single.id
           : await showModalBottomSheet<String>(
               context: context,
+              useRootNavigator: true,
               useSafeArea: true,
               isScrollControlled: true,
               builder: (_) => _ChooseUnpaidMembership(scope: widget.scope),

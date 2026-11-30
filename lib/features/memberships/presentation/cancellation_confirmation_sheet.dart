@@ -1,3 +1,4 @@
+import '../../../shared/widgets/above_keyboard.dart';
 import '../../../shared/widgets/icon_label.dart';
 import '../../../shared/widgets/field_icon.dart';
 import '../../../shared/widgets/titanium_surface.dart';
@@ -23,13 +24,15 @@ Future<BillingResult?> showCancellationConfirmation(
   MembershipRequest request,
 ) => showModalBottomSheet<BillingResult>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: Colors.transparent,
   showDragHandle: false,
   isDismissible: false,
   enableDrag: false,
-  builder: (_) => CancellationConfirmationSheet(request: request),
+  builder: (_) =>
+      AboveKeyboard(child: CancellationConfirmationSheet(request: request)),
 );
 
 class CancellationConfirmationSheet extends ConsumerStatefulWidget {

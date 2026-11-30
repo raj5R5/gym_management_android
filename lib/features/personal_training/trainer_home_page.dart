@@ -210,7 +210,7 @@ class _TrainerHomePageState extends ConsumerState<TrainerHomePage> {
                     Expanded(
                       child: _Stat(
                         value: rows == null ? '–' : '${rows.length}',
-                        label: 'Active PT clients',
+                        label: 'Active PT packages',
                       ),
                     ),
                     Expanded(

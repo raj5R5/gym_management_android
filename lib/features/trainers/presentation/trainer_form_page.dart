@@ -1,5 +1,7 @@
 import '../../../shared/widgets/field_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import '../../../app/navigation/form_navigation_guard.dart';
 import '../../../app/theme/design_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,6 +53,14 @@ class _TrainerForm extends ConsumerStatefulWidget {
 }
 
 class _TrainerFormState extends ConsumerState<_TrainerForm> {
+  bool _saved = false;
+  late final List<Object?> _initialValues;
+  List<Object?> get _values => [
+    ..._fields.values.map((field) => field.text),
+    _gender,
+    _status,
+    _address,
+  ];
   final _form = GlobalKey<FormState>();
   late final Map<String, TextEditingController> _fields;
   late bool _address;
@@ -81,6 +91,7 @@ class _TrainerFormState extends ConsumerState<_TrainerForm> {
     _gender = trainer?.gender;
     _status = trainer?.status ?? TrainerStatus.active;
     _address = trainer?.address != null;
+    _initialValues = _values;
   }
 
   @override
@@ -149,6 +160,7 @@ class _TrainerFormState extends ConsumerState<_TrainerForm> {
         .read(trainerMutationProvider(widget.scope).notifier)
         .save(draft);
     if (saved == null || !mounted) return;
+    setState(() => _saved = true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(_editing ? 'Trainer updated.' : 'Trainer created.'),
@@ -165,12 +177,17 @@ class _TrainerFormState extends ConsumerState<_TrainerForm> {
   Widget build(BuildContext context) {
     final state = ref.watch(trainerMutationProvider(widget.scope));
     final busy = state.isLoading;
-    return PopScope(
-      canPop: !busy,
+    return FormNavigationGuard(
+      path: _editing
+          ? '${AppRoutes.trainers}/${widget.scope.trainerId}/edit'
+          : '${AppRoutes.trainers}/new',
+      busy: () => ref.read(trainerMutationProvider(widget.scope)).isLoading,
+      dirty: () => !_saved && !listEquals(_initialValues, _values),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _form,
+          onChanged: () => setState(() {}),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

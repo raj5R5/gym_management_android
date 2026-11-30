@@ -8,6 +8,7 @@ import '../../shared/contact/member_contact.dart';
 import '../../shared/formatting/inr.dart';
 import '../../shared/widgets/glass.dart';
 import '../../shared/widgets/page_section.dart';
+import '../../shared/widgets/page_controls.dart';
 import '../announcements/announcements.dart';
 import '../announcements/holiday_notice.dart';
 import '../gym_settings/gym_settings.dart';
@@ -324,50 +325,98 @@ class _PtCard extends StatelessWidget {
   }
 }
 
-class _PaymentsCard extends ConsumerWidget {
-  const _PaymentsCard();
+class _PaymentsCard extends ConsumerStatefulWidget {
+  const _PaymentsCard({this.history = false});
+  final bool history;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PaymentsCard> createState() => _PaymentsCardState();
+}
+
+class _PaymentsCardState extends ConsumerState<_PaymentsCard> {
+  int _page = 1;
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = ref.watch(memberPaymentsProvider);
-    final rows = state.asData?.value;
+    ref.listen(
+      memberGymIdProvider,
+      (_, _) => setState(() {
+        _page = 1;
+      }),
+    );
+    final provider = memberPaymentsProvider(_page);
+    final state = ref.watch(provider);
+    final data = state.asData?.value;
+    final rows = data?.items;
     final gymId = ref.watch(memberGymIdProvider);
-    return PageSection(
-      title: 'Payments',
-      children: [
-        if (state.hasError && rows == null)
-          Text(
-            'Payments could not be loaded.',
-            style: theme.textTheme.bodySmall,
-          )
-        else if (rows == null)
-          const LinearProgressIndicator(minHeight: 2)
-        else if (rows.isEmpty)
-          Text('No payments yet.', style: theme.textTheme.bodySmall)
-        else
-          SeparatedRows(
-            children: [
-              for (final payment in rows.take(10))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(formatInrPaise(payment.amountPaise)),
-                  subtitle: Text(
-                    '${_date(context, payment.paidAt)} · ${payment.method.replaceAll('_', ' ')}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Receipt',
-                    onPressed: gymId == null
-                        ? null
-                        : () => shareReceipt(
-                            context,
-                            ref,
-                            payment.id,
-                            memberGymId: gymId,
-                          ),
-                    icon: const Icon(Icons.receipt_long_outlined),
-                  ),
+    final children = <Widget>[
+      if (state.hasError && rows == null) ...[
+        Text('Payments could not be loaded.', style: theme.textTheme.bodySmall),
+        TextButton(
+          onPressed: () => ref.invalidate(provider),
+          child: const Text('Retry'),
+        ),
+      ] else if (rows == null)
+        const LinearProgressIndicator(minHeight: 2)
+      else if (rows.isEmpty)
+        Text('No payments yet.', style: theme.textTheme.bodySmall)
+      else
+        SeparatedRows(
+          children: [
+            for (final payment in rows)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(formatInrPaise(payment.amountPaise)),
+                subtitle: Text(
+                  '${_date(context, payment.paidAt)} · ${payment.method.replaceAll('_', ' ')}',
                 ),
-            ],
+                trailing: IconButton(
+                  tooltip: 'Receipt',
+                  onPressed: gymId == null
+                      ? null
+                      : () => shareReceipt(
+                          context,
+                          ref,
+                          payment.id,
+                          memberGymId: gymId,
+                        ),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                ),
+              ),
+          ],
+        ),
+      if (widget.history && data != null)
+        PageControls(
+          page: data.pagination.page,
+          total: data.pagination.total,
+          previous: data.pagination.hasPrevious
+              ? () => setState(() => _page--)
+              : null,
+          next: data.pagination.hasNext ? () => setState(() => _page++) : null,
+        ),
+    ];
+    if (widget.history) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Payment history')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: children,
+          ),
+        ),
+      );
+    }
+    return PageSection(
+      title: 'Recent payments',
+      children: [
+        ...children,
+        if (data?.pagination.hasNext == true)
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const _PaymentsCard(history: true),
+              ),
+            ),
+            child: const Text('See all payments'),
           ),
       ],
     );
@@ -468,7 +517,7 @@ class _DuesActions extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           FilledButton.icon(
             onPressed: () async {
-              await openExternal(
+              final opened = await openExternal(
                 context,
                 Uri.parse(
                   upiPayUri(
@@ -480,7 +529,7 @@ class _DuesActions extends ConsumerWidget {
                 ),
                 'No UPI app found on this phone.',
               );
-              if (context.mounted) await _report(context, ref);
+              if (opened && context.mounted) await _report(context, ref);
             },
             icon: const Icon(Icons.qr_code_2),
             label: Text('Pay ${formatInrPaise(home.claimablePaise)} by UPI'),

@@ -24,6 +24,9 @@ class _Qr extends GymQrRepository {
   @override
   Future<GymQr> gymQr(String gymId) async {
     calls.add('get:$gymId');
+    if (gymId == 'g2') {
+      return GymQr(qr: 'muscledesk://gym/${'B' * 32}', gymName: 'Second gym');
+    }
     return GymQr(qr: current, gymName: 'Iron Den', joinCode: '78FJJQ');
   }
 
@@ -154,6 +157,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          adminGymIdsProvider.overrideWithValue(['g1', 'g2']),
           gymQrRepositoryProvider.overrideWithValue(qr),
           adminGymProvider.overrideWithBuild(
             (ref, _) => (userId: 'u1', gymId: 'g1'),
@@ -191,6 +195,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(ValueKey('gym-qr:muscledesk://gym/$code')), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GymQrPage)),
+    );
+    container.read(adminGymProvider.notifier).selectGym('g2');
+    await tester.pumpAndSettle();
+    expect(find.text('Second gym'), findsOneWidget);
+    expect(find.byKey(ValueKey('gym-qr:${qr.current}')), findsNothing);
   });
 
   testWidgets('leaving while a new QR is made still reports it as made', (

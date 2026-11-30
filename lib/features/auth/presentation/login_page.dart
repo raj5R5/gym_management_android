@@ -233,15 +233,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 child: OutlinedButton(
                                   onPressed: busy
                                       ? null
-                                      : () => context.go(AppRoutes.signup),
-                                  child: const Text('Sign Up'),
+                                      : () => context.push(AppRoutes.signup),
+                                  child: const Text(
+                                    'Create a gym owner account',
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               TextButton.icon(
                                 onPressed: busy
                                     ? null
-                                    : () => context.go(
+                                    : () => context.push(
                                         AppRoutes.passwordRecovery,
                                       ),
                                 icon: const Icon(Icons.lock_reset_outlined),

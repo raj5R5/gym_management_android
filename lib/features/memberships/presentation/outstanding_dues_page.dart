@@ -110,7 +110,8 @@ class _OutstandingDuesPageState extends ConsumerState<OutstandingDuesPage> {
           ),
           const SizedBox(height: AppSpacing.md),
           // One tap sorts; both choices stay visible.
-          Row(
+          Wrap(
+            runSpacing: AppSpacing.xs,
             spacing: AppSpacing.sm,
             children: [
               ChoiceChip(
@@ -281,7 +282,7 @@ class _OutstandingMemberCard extends StatelessWidget {
         : membership.status == 'expired'
         ? '${membership.planName} · expired ${dates.formatShortMonthDay(membership.endDate.value)}'
         : membership.currentlyActive
-        ? '${membership.planName} · ends ${dates.formatShortMonthDay(membership.endDate.value)}'
+        ? '${membership.planName} · ends ${dates.formatShortMonthDay(membership.endDate.value.subtract(const Duration(days: 1)))}'
         : '${membership.planName} · ${membershipStatusLabel(membership)}';
     return Semantics(
       button: true,

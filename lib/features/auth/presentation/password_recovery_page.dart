@@ -87,7 +87,11 @@ class _PasswordRecoveryPageState extends ConsumerState<PasswordRecoveryPage> {
         title: const Text('Recover access'),
         leading: IconButton(
           tooltip: 'Back to login',
-          onPressed: _busy ? null : () => context.go(AppRoutes.login),
+          onPressed: _busy
+              ? null
+              : () => context.canPop()
+                    ? context.pop()
+                    : context.go(AppRoutes.login),
           icon: const Icon(Icons.arrow_back),
         ),
       ),
@@ -108,7 +112,9 @@ class _PasswordRecoveryPageState extends ConsumerState<PasswordRecoveryPage> {
                     'The server confirmed your password change. Previous sessions have been revoked. Sign in with your new password.',
                   ),
                   FilledButton(
-                    onPressed: () => context.go(AppRoutes.login),
+                    onPressed: () => context.canPop()
+                        ? context.pop()
+                        : context.go(AppRoutes.login),
                     child: const Text('Back to login'),
                   ),
                 ],

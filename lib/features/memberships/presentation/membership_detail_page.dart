@@ -206,7 +206,7 @@ class _MembershipDetailPageState extends ConsumerState<MembershipDetailPage> {
                           }
                         },
                   icon: const Icon(Icons.add_card_outlined),
-                  label: const Text('Record Payment'),
+                  label: const Text('Record payment'),
                 ),
               if (data.payments.balancePaise > 0 && !savedPayment)
                 OutlinedButton.icon(

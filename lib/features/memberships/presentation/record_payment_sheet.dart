@@ -1,3 +1,4 @@
+import '../../../shared/widgets/above_keyboard.dart';
 import '../../../shared/widgets/icon_label.dart';
 import '../../../shared/widgets/field_icon.dart';
 import '../../../shared/widgets/titanium_surface.dart';
@@ -25,14 +26,17 @@ Future<RecordedPayment?> showRecordPayment(
   String? memberCode,
 }) => showModalBottomSheet<RecordedPayment>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: Colors.transparent,
   showDragHandle: false,
-  builder: (_) => RecordPaymentSheet(
-    scope: scope,
-    memberName: memberName,
-    memberCode: memberCode,
+  builder: (_) => AboveKeyboard(
+    child: RecordPaymentSheet(
+      scope: scope,
+      memberName: memberName,
+      memberCode: memberCode,
+    ),
   ),
 );
 
@@ -116,7 +120,7 @@ class _RecordPaymentSheetState extends ConsumerState<RecordPaymentSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Record Payment',
+                    'Payment details',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -276,7 +280,7 @@ class _RecordPaymentSheetState extends ConsumerState<RecordPaymentSheet> {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     const Text(
-                      'Record money already received. This creates an auditable backend payment receipt.',
+                      'Record money you’ve already received. A receipt will be created.',
                     ),
                     if (mutation.hasError) BillingError(error: mutation.error),
                     if (blocked) ...[
@@ -346,7 +350,13 @@ class _RecordPaymentSheetState extends ConsumerState<RecordPaymentSheet> {
                         onPressed: !eligible || busy
                             ? null
                             : () async {
-                                if (!_form.currentState!.validate()) return;
+                                if (!matchesScope(
+                                      ref.read(adminGymProvider),
+                                      widget.scope.member,
+                                    ) ||
+                                    !_form.currentState!.validate()) {
+                                  return;
+                                }
                                 final payment = ManualPayment(
                                   amountPaise: parsePaymentRupees(_amount.text),
                                   method: _method,
@@ -359,7 +369,7 @@ class _RecordPaymentSheetState extends ConsumerState<RecordPaymentSheet> {
                                 );
                               },
                         child: Text(
-                          busy ? 'Recording payment…' : 'Confirm payment',
+                          busy ? 'Recording payment…' : 'Record payment',
                         ),
                       ),
                     TextButton(

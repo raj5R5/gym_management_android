@@ -231,7 +231,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                             '${membershipStatusLabel(subscription)} · '
                             '${formatCompactInrPaise(subscription.pricePaise)} · '
                             '${MaterialLocalizations.of(context).formatShortMonthDay(subscription.startDate.value)} – '
-                            '${MaterialLocalizations.of(context).formatShortDate(subscription.endDate.value)}',
+                            '${MaterialLocalizations.of(context).formatShortDate(subscription.endDate.value.subtract(const Duration(days: 1)))}',
                           ),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => pushFromCard(

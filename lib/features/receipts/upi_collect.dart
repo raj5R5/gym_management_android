@@ -47,8 +47,11 @@ class _UpiCollectDialog extends ConsumerWidget {
     final gymName = currentOwnerProfile(ref)?.gymName ?? 'Gym';
     final upiId = value?.upiId;
     return AlertDialog(
+      scrollable: true,
       title: Text('Collect ${formatCompactInrPaise(amountPaise)} by UPI'),
-      content: settings.isLoading && value == null
+      content: settings.hasError
+          ? const Text('Gym settings could not be loaded.')
+          : settings.isLoading && value == null
           ? const SizedBox(
               height: 80,
               child: Center(child: CircularProgressIndicator()),
@@ -64,18 +67,21 @@ class _UpiCollectDialog extends ConsumerWidget {
                   color: Colors.white,
                   padding: const EdgeInsets.all(AppSpacing.md),
                   // Fixed size: dialogs measure intrinsic size.
-                  child: SizedBox.square(
-                    dimension: 220,
-                    child: QrImageView(
-                      data: upiPayUri(
-                        upiId: upiId,
-                        payeeName: value?.upiPayeeName ?? gymName,
-                        amountPaise: amountPaise,
-                        note: '$planName $memberCode',
+                  child: SizedBox(
+                    width: 220,
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: QrImageView(
+                        data: upiPayUri(
+                          upiId: upiId,
+                          payeeName: value?.upiPayeeName ?? gymName,
+                          amountPaise: amountPaise,
+                          note: '$planName $memberCode',
+                        ),
+                        size: 220,
+                        semanticsLabel:
+                            'UPI payment QR for ${formatCompactInrPaise(amountPaise)}',
                       ),
-                      size: 220,
-                      semanticsLabel:
-                          'UPI payment QR for ${formatCompactInrPaise(amountPaise)}',
                     ),
                   ),
                 ),
@@ -97,7 +103,12 @@ class _UpiCollectDialog extends ConsumerWidget {
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Close'),
         ),
-        if (upiId == null && !settings.isLoading)
+        if (settings.hasError)
+          TextButton(
+            onPressed: () => ref.invalidate(gymSettingsProvider),
+            child: const Text('Retry'),
+          )
+        else if (upiId == null && value != null && !settings.isLoading)
           FilledButton(
             onPressed: () {
               Navigator.pop(context, false);

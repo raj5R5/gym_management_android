@@ -13,6 +13,8 @@ import '../../../shared/formatting/inr.dart';
 import '../../../shared/sharing/share_pdf.dart';
 import '../../../shared/widgets/glass.dart';
 import '../../../shared/widgets/page_section.dart';
+import '../../branches/branches.dart';
+import '../../owner_profile/owner_profile.dart';
 import '../../admin_dashboard/providers/dashboard_providers.dart';
 import '../../memberships/models/billing_models.dart';
 import '../../memberships/providers/membership_providers.dart';
@@ -23,10 +25,25 @@ import 'member_import.dart';
 
 /// Brings a gym's existing members in from a CSV or Excel sheet: choose the
 /// file, check every row, then add the good ones one by one.
-class MemberImportPage extends ConsumerStatefulWidget {
+class MemberImportPage extends ConsumerWidget {
   const MemberImportPage({super.key});
   @override
-  ConsumerState<MemberImportPage> createState() => _MemberImportPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gym = ref.watch(adminGymProvider);
+    if (gym == null) return const SizedBox.shrink();
+    final name =
+        ref.watch(branchNamesProvider)[gym.gymId] ??
+        currentOwnerProfile(ref)?.gymName ??
+        'Gym ${gym.gymId}';
+    return _GymImport(key: ValueKey(gym), gymId: gym.gymId, gymName: name);
+  }
+}
+
+class _GymImport extends ConsumerStatefulWidget {
+  const _GymImport({super.key, required this.gymId, required this.gymName});
+  final String gymId, gymName;
+  @override
+  ConsumerState<_GymImport> createState() => _MemberImportPageState();
 }
 
 enum _Stage { choose, preview, importing, done }
@@ -39,9 +56,12 @@ class _Outcome {
   final String? error;
 }
 
-class _MemberImportPageState extends ConsumerState<MemberImportPage> {
+class _MemberImportPageState extends ConsumerState<_GymImport> {
   _Stage _stage = _Stage.choose;
   String? _fileName, _error;
+  List<List<String>>? _sheet;
+  bool get _current =>
+      mounted && ref.read(adminGymProvider)?.gymId == widget.gymId;
   List<ImportRow> _rows = const [];
   final _outcomes = <_Outcome>[];
   bool _loading = false;
@@ -77,15 +97,15 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
       );
       final file = picked.singleOrNull;
       if (file == null) return;
+      if (!_current) return;
+      _sheet = null;
       final sheet = readMemberSheet(await file.readAsBytes(), file.name);
-      final plans = await _plans(gym.gymId);
-      final rows = checkImportRows(sheet, plans);
-      if (!mounted) return;
+      if (!_current) return;
       setState(() {
         _fileName = file.name;
-        _rows = rows;
-        _stage = _Stage.preview;
+        _sheet = sheet;
       });
+      await _preview();
     } on MemberSheetFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
     } on Object {
@@ -94,6 +114,37 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
           () => _error =
               'The file could not be read. Save it as CSV or Excel (.xlsx) and try again.',
         );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _preview() async {
+    final sheet = _sheet;
+    if (!_current || sheet == null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final plans = await _plans(widget.gymId);
+      if (!_current) return;
+      final rows = checkImportRows(sheet, plans);
+      setState(() {
+        _rows = rows;
+        _stage = _Stage.preview;
+      });
+    } on MemberSheetFailure catch (failure) {
+      if (_current) {
+        setState(() {
+          _sheet = null;
+          _error = failure.message;
+        });
+      }
+    } catch (_) {
+      if (_current) {
+        setState(() => _error = 'Could not load plans for ${widget.gymName}.');
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -109,7 +160,9 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
 
   Future<void> _import() async {
     final gym = ref.read(adminGymProvider);
-    if (gym == null) return;
+    if (gym == null || gym.gymId != widget.gymId || _stage != _Stage.preview) {
+      return;
+    }
     // The page may close mid-import; keep the container, not ref.
     final container = ProviderScope.containerOf(context, listen: false);
     final repository = container.read(memberOnboardingRepositoryProvider);
@@ -134,7 +187,11 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
       } on Object {
         error = 'Could not be added. Try this member again later.';
       }
-      if (!mounted) return;
+      if (!_current) {
+        container.invalidate(memberOverviewProvider);
+        container.invalidate(dashboardProvider);
+        return;
+      }
       setState(() => _outcomes.add(_Outcome(row, error)));
     }
     container
@@ -237,6 +294,12 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
       ),
       const SizedBox(height: AppSpacing.md),
     ],
+    if (_sheet != null && _error != null) Text(_fileName ?? ''),
+    if (_sheet != null && _error != null)
+      TextButton(
+        onPressed: _loading ? null : _preview,
+        child: const Text('Retry loading plans'),
+      ),
     FilledButton.icon(
       onPressed: _loading ? null : _choose,
       icon: _loading
@@ -275,6 +338,7 @@ class _MemberImportPageState extends ConsumerState<MemberImportPage> {
         ),
       ),
       const SizedBox(height: AppSpacing.md),
+      Text(widget.gymName, style: theme.textTheme.titleMedium),
       FilledButton(
         onPressed: ready == 0 ? null : _import,
         child: Text('Import $ready ${ready == 1 ? 'member' : 'members'}'),

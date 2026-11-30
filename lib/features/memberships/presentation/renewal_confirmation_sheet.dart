@@ -1,3 +1,4 @@
+import '../../../shared/widgets/above_keyboard.dart';
 import '../../../shared/widgets/icon_label.dart';
 import '../../../shared/widgets/field_icon.dart';
 import '../../../shared/widgets/titanium_surface.dart';
@@ -28,14 +29,17 @@ Future<BillingResult?> showRenewalConfirmation(
   String subscriptionId,
 ) => showModalBottomSheet<BillingResult>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   backgroundColor: Colors.transparent,
   showDragHandle: false,
   isDismissible: false,
   enableDrag: false,
-  builder: (_) => RenewalConfirmationSheet(
-    request: (scope: scope, subscriptionId: subscriptionId),
+  builder: (_) => AboveKeyboard(
+    child: RenewalConfirmationSheet(
+      request: (scope: scope, subscriptionId: subscriptionId),
+    ),
   ),
 );
 
@@ -134,7 +138,7 @@ class _RenewalConfirmationSheetState
     if (!mounted) return;
     if (_current() && result == null && controller.saved?.rejected == true) {
       _notice =
-          'The server rejected this attempt without creating a renewal. Review the current plan, dates and payment before confirming a corrected request.';
+          'The renewal was declined. Check the plan, dates and payment before trying again.';
       ref.invalidate(selectedRenewalPreviewProvider(_previewRequest));
     }
     setState(() => _sending = false);
@@ -488,9 +492,7 @@ class _RenewalConfirmationSheetState
               }
             },
           ),
-          const Text(
-            'Payment is recorded only after the backend confirms renewal.',
-          ),
+          const Text('Your payment is recorded when the renewal is saved.'),
           FilledButton(
             onPressed: busy
                 ? null
@@ -590,7 +592,7 @@ class _RenewalConfirmationSheetState
             if (_payment.validation(quote.pricePaise) != null)
               Text(_payment.validation(quote.pricePaise)!),
             const Text(
-              'Previous dues are not transferred or marked paid. Renewal and any initial payment are saved together. Payment is recorded only after backend confirmation.',
+              'Earlier dues stay on the previous membership. Any payment you enter is saved with the renewal.',
             ),
             FilledButton(
               style: AppButtonStyles.primary(context),

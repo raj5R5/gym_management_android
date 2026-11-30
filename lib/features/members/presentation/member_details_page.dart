@@ -319,6 +319,7 @@ class _MembershipHistoryState extends ConsumerState<_MembershipHistory> {
                       ? null
                       : () => showModalBottomSheet<void>(
                           context: context,
+                          useRootNavigator: true,
                           isScrollControlled: true,
                           useSafeArea: true,
                           builder: (_) => MembershipInspection(
@@ -370,9 +371,8 @@ class MembershipInspection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(membershipDetailProvider(request));
     final gym = ref.watch(adminGymProvider);
-    final timezone = matchesScope(gym, request.scope)
-        ? ref.watch(_verifiedGymTimezone)
-        : null;
+    final current = matchesScope(gym, request.scope);
+    final timezone = current ? ref.watch(_verifiedGymTimezone) : null;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -390,7 +390,9 @@ class MembershipInspection extends ConsumerWidget {
                 ),
               ],
             ),
-            if (state.isLoading)
+            if (!current)
+              const Text('Branch changed. Reopen the member.')
+            else if (state.isLoading)
               const Center(child: CircularProgressIndicator())
             else if (state.hasError)
               MemberError(

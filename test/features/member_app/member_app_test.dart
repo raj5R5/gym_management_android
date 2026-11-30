@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:gym_management_app/features/memberships/models/billing_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -72,7 +74,8 @@ Map<String, dynamic> homeJson({
 };
 
 class _FakeHome implements MemberHomeRepository {
-  _FakeHome(this.json);
+  _FakeHome(this.json, {this.paymentCount = 1});
+  final int paymentCount;
   final Map<String, dynamic> json;
   final calls = <String>[];
   @override
@@ -94,14 +97,18 @@ class _FakeHome implements MemberHomeRepository {
   ];
 
   @override
-  Future<List<MemberPaymentEntry>> payments(String gymId) async => [
-    MemberPaymentEntry.fromJson({
-      'id': 'pay1',
-      'amountPaise': 100000,
-      'paymentMethod': 'upi',
-      'paidAt': '2026-11-01T10:00:00.000Z',
-    }),
-  ];
+  Future<BillingPage<MemberPaymentEntry>> payments(
+    String gymId,
+    int page,
+  ) async => BillingPage([
+    for (var i = 10 * (page - 1); i < page * 10 && i < paymentCount; i++)
+      MemberPaymentEntry.fromJson({
+        'id': 'pay$i',
+        'amountPaise': i == 10 ? 4200 : 100000,
+        'paymentMethod': 'upi',
+        'paidAt': '2026-11-01T10:00:00.000Z',
+      }),
+  ], Pagination.fromJson({'page': page, 'total': paymentCount, 'limit': 10}));
 }
 
 class _FakeAccess implements MemberAccessRepository {
@@ -195,6 +202,13 @@ class _FixedGym extends AdminGymController {
 }
 
 void main() {
+  void failExternalLaunch(WidgetTester tester) {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => false);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
   String date(DateTime day) => '${day.day}/${day.month}';
 
   test('membership headline tells the member what matters first', () {
@@ -279,6 +293,37 @@ void main() {
     },
   );
 
+  testWidgets('payment history exposes the eleventh receipt', (tester) async {
+    await tester.pumpWidget(
+      _app(const MemberHomePage(), [
+        memberGymIdProvider.overrideWithValue(gymId),
+        memberGymsProvider.overrideWithValue(const []),
+        memberHomeRepositoryProvider.overrideWithValue(
+          _FakeHome(homeJson(), paymentCount: 11),
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('See all payments').hitTestable(),
+      180,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all payments'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment history'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byTooltip('Next page').hitTestable(),
+      180,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next page'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹42.00'), findsOneWidget);
+    expect(find.byTooltip('Receipt'), findsOneWidget);
+    expect(find.text('Page 2 · 11 total'), findsOneWidget);
+  });
+
   testWidgets('no membership: home still guides the member', (tester) async {
     await tester.pumpWidget(
       _app(const MemberHomePage(), [
@@ -321,9 +366,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(access.calls, ['give:riya@example.com:Riya Shah']);
     expect(find.text('Send the code'), findsOneWidget);
-    await tester.tap(find.text('Copy'));
+    failExternalLaunch(tester);
+    await tester.tap(find.text('WhatsApp'));
     await tester.pumpAndSettle();
-    await tester.tapAt(const Offset(5, 5));
+    expect(find.text('Send the code'), findsOneWidget);
+    expect(find.textContaining('WhatsApp could not open'), findsOneWidget);
+    await tester.tap(find.text('Copy message'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Waiting for Riya'), findsOneWidget);
     await tester.tap(find.text('Send a new code'));
@@ -380,6 +430,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Pay ₹500.00 by UPI'), findsOneWidget);
+    failExternalLaunch(tester);
+    await tester.tap(find.text('Pay ₹500.00 by UPI'));
+    await tester.pumpAndSettle();
+    expect(find.text('No UPI app found on this phone.'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReportUpiDialog), findsNothing);
     await tester.tap(find.text('Already paid by UPI? Report it'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('upi-amount')), '600');

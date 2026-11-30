@@ -165,17 +165,19 @@ void main() {
           '${AppRoutes.members}/$memberId/membership/$subscriptionId?gymId=$gymA',
         );
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Record Payment'));
-    await tester.tap(find.text('Record Payment'));
+    await reveal(tester, find.text('Record payment'));
+    await tester.tap(find.text('Record payment'));
     await tester.pumpAndSettle();
   }
 
   Future<void> confirm(WidgetTester tester) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Confirm payment'));
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Record payment'),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm payment'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Record payment'));
     await tester.pumpAndSettle();
   }
 
@@ -221,7 +223,7 @@ void main() {
       expect(find.text('Balances could not be loaded.'), findsOneWidget);
       expect(find.text('₹0.00'), findsNothing);
       expect(find.text('Total current dues'), findsNothing);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
       members.failure = null;
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
@@ -285,8 +287,8 @@ void main() {
             '${AppRoutes.members}/$memberId/membership/$subscriptionId?gymId=$gymA',
           );
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Record Payment'));
-      await tester.tap(find.text('Record Payment'));
+      await reveal(tester, find.text('Record payment'));
+      await tester.tap(find.text('Record payment'));
       await tester.pumpAndSettle();
       final sheet = tester.widget<RecordPaymentSheet>(
         find.byType(RecordPaymentSheet),
@@ -389,7 +391,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('Refresh failed.'), findsOneWidget);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
       expect(payments.collections, isEmpty);
       await reveal(tester, find.text('Alex River'));
       expect(find.text('₹500 due'), findsOneWidget);
@@ -667,7 +669,7 @@ void main() {
       expect(find.text('Member code: ME01'), findsOneWidget);
       expect(find.textContaining('9876543210'), findsNothing);
       expect(find.textContaining('Amount paid:'), findsNothing);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
       expect(find.text('Monthly'), findsNothing);
       expect(
         tester
@@ -707,7 +709,7 @@ void main() {
             .label,
         '1 Mar 2026 – 31 Mar 2026',
       );
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
       expect(find.text('Previous monthly'), findsNothing);
       expect(find.text('Cancelled monthly'), findsNothing);
       final dashboard =
@@ -735,8 +737,8 @@ void main() {
       await reveal(tester, previous);
       await tester.tap(previous);
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Record Payment'));
-      await tester.tap(find.text('Record Payment'));
+      await reveal(tester, find.text('Record payment'));
+      await tester.tap(find.text('Record payment'));
       await tester.pumpAndSettle();
       final sheet = tester.widget<RecordPaymentSheet>(
         find.byType(RecordPaymentSheet),
@@ -799,7 +801,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('dues-summary')), findsNothing);
       expect(find.text('₹0.00'), findsNothing);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
     },
   );
 
@@ -926,7 +928,7 @@ void main() {
           AppTone.expired,
         );
         expect(find.text('₹500 due'), findsOneWidget);
-        expect(find.text('Record Payment'), findsNothing);
+        expect(find.text('Record payment'), findsNothing);
         expect(tester.takeException(), isNull);
         final card = tester.getRect(find.byKey(const ValueKey(memberId)));
         expect(card.width, lessThanOrEqualTo(320));
@@ -955,7 +957,7 @@ void main() {
       expect(find.text('Current membership dates'), findsOneWidget);
       expect(find.text('Member code: ME01'), findsOneWidget);
       expect(find.text('Expired'), findsNothing);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
     },
   );
   testWidgets(
@@ -1241,8 +1243,8 @@ void main() {
               '${AppRoutes.members}/$memberId/membership/$subscriptionId?gymId=$gymA',
             );
         await tester.pumpAndSettle();
-        await reveal(tester, find.text('Record Payment'));
-        await tester.tap(find.text('Record Payment'));
+        await reveal(tester, find.text('Record payment'));
+        await tester.tap(find.text('Record payment'));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
@@ -1478,10 +1480,12 @@ void main() {
     await openForm(tester);
     payments.gate = Completer<RecordedPayment>();
     await tester.enterText(find.byKey(const Key('collection-amount')), '100');
-    await tester.ensureVisible(find.text('Confirm payment'));
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Record payment'),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm payment'));
-    await tester.tap(find.text('Confirm payment'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Record payment'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Record payment'));
     await tester.pump();
     expect(payments.collections, hasLength(1));
     payments.gate!.complete(payments.confirmation(payments.collections.single));
@@ -1500,7 +1504,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Confirm payment'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Record payment'), findsNothing);
     expect(payments.collections, isEmpty);
   });
   testWidgets('revenue empty/error retry and dues failure stay explicit', (
@@ -1650,7 +1654,7 @@ void main() {
         );
     await tester.pumpAndSettle();
     expect(find.text('Review saved payment'), findsOneWidget);
-    expect(find.text('Record Payment'), findsNothing);
+    expect(find.text('Record payment'), findsNothing);
     await Scrollable.ensureVisible(
       tester.element(find.text('Review saved payment')),
     );

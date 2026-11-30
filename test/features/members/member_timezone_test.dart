@@ -95,7 +95,7 @@ void main() {
         tester
             .widget<MembershipDateRange>(find.byType(MembershipDateRange))
             .label,
-        '8 Mar 2026 – 9 Mar 2026',
+        '8 Mar 2026 – 8 Mar 2026', // the last day, not the exclusive end,
       );
       final rangeSemantics = tester.widget<Semantics>(
         find
@@ -107,7 +107,7 @@ void main() {
       );
       expect(
         rangeSemantics.properties.label,
-        contains('End date is exclusive'),
+        isNot(contains('exclusive')),
       );
       expect(record.startDate.toString(), '2026-03-08');
       expect(record.endDate.toString(), '2026-03-09');

@@ -35,7 +35,7 @@ void main() {
   ) async {
     await mount(tester);
     final first = find.text('12 Oct 2026 –');
-    final last = find.text('12 Dec 2026');
+    final last = find.text('11 Dec 2026');
     expect(tester.getTopLeft(first).dy, tester.getTopLeft(last).dy);
     expect(tester.widget<Text>(first).style!.fontSize, 12);
     expect(tester.widget<Text>(first).maxLines, isNull);
@@ -43,7 +43,7 @@ void main() {
       tester
           .widget<MembershipDateRange>(find.byType(MembershipDateRange))
           .label,
-      '12 Oct 2026 – 12 Dec 2026',
+      '12 Oct 2026 – 11 Dec 2026',
     );
     expect(find.textContaining('Starts'), findsNothing);
     expect(find.textContaining('Ends'), findsNothing);
@@ -53,11 +53,11 @@ void main() {
   ) async {
     await mount(tester, width: 180);
     expect(
-      tester.getTopLeft(find.text('12 Dec 2026')).dy,
+      tester.getTopLeft(find.text('11 Dec 2026')).dy,
       greaterThan(tester.getTopLeft(find.text('12 Oct 2026 –')).dy),
     );
     expect(
-      tester.widget<Text>(find.text('12 Dec 2026')).overflow,
+      tester.widget<Text>(find.text('11 Dec 2026')).overflow,
       isNot(TextOverflow.ellipsis),
     );
     expect(tester.takeException(), isNull);
@@ -67,7 +67,7 @@ void main() {
       tester,
     ) async {
       await mount(tester, width: 134, brightness: brightness, singleLine: true);
-      final text = tester.widget<Text>(find.text('12 Oct 2026 – 12 Dec 2026'));
+      final text = tester.widget<Text>(find.text('12 Oct 2026 – 11 Dec 2026'));
       expect(text.maxLines, 1);
       expect(text.softWrap, false);
       expect(text.style!.fontSize, 10);
@@ -83,8 +83,8 @@ void main() {
             )
             .first,
       );
-      expect(semantics.properties.label, contains('12 Oct 2026 – 12 Dec 2026'));
-      expect(semantics.properties.label, contains('End date is exclusive'));
+      expect(semantics.properties.label, contains('12 Oct 2026 – 11 Dec 2026'));
+      expect(semantics.properties.label, isNot(contains('exclusive')));
       expect(tester.takeException(), isNull);
     });
 
@@ -103,8 +103,8 @@ void main() {
           )
           .properties
           .label;
-      expect(label, contains('12 Oct 2026 – 12 Dec 2026'));
-      expect(label, contains('End date is exclusive'));
+      expect(label, contains('12 Oct 2026 – 11 Dec 2026'));
+      expect(label, isNot(contains('exclusive')));
       expect(
         tester.getSize(find.byType(MembershipDateRange)).height,
         greaterThan(24),

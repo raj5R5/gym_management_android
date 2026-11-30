@@ -21,6 +21,28 @@ class AdminShell extends ConsumerWidget {
   const AdminShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
+  static const _tabs = [
+    GlassTab(
+      label: 'Dashboard',
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
+    ),
+    GlassTab(
+      label: 'Members',
+      icon: Icons.group_outlined,
+      selectedIcon: Icons.group_rounded,
+    ),
+    GlassTab(
+      label: 'Trainers',
+      icon: Icons.fitness_center_outlined,
+      selectedIcon: Icons.fitness_center_rounded,
+    ),
+    GlassTab(
+      label: 'Plans',
+      icon: Icons.card_membership_outlined,
+      selectedIcon: Icons.card_membership_rounded,
+    ),
+  ];
   static const destinations = [
     AppRoutes.dashboard,
     AppRoutes.members,
@@ -81,10 +103,11 @@ class AdminShell extends ConsumerWidget {
         : destinations.indexOf(location);
     final gymField = GlobalKey<FormFieldState<String>>();
     final showTabs =
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
         location != AppRoutes.more &&
         location != AppRoutes.ownerProfile &&
         location != AppRoutes.gymSettings;
-    final tabSpace = GlassTabBar.space(context);
+    final tabSpace = showTabs ? GlassTabBar.space(context) : 0.0;
     final shell = PopScope(
       canPop: profileDetail || index == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -285,28 +308,7 @@ class AdminShell extends ConsumerWidget {
                 // every tab, including Dashboard, navigates when tapped.
                 selectedIndex: index,
                 onSelected: (value) => context.go(destinations[value]),
-                tabs: const [
-                  GlassTab(
-                    label: 'Dashboard',
-                    icon: Icons.space_dashboard_outlined,
-                    selectedIcon: Icons.space_dashboard_rounded,
-                  ),
-                  GlassTab(
-                    label: 'Members',
-                    icon: Icons.group_outlined,
-                    selectedIcon: Icons.group_rounded,
-                  ),
-                  GlassTab(
-                    label: 'Trainers',
-                    icon: Icons.fitness_center_outlined,
-                    selectedIcon: Icons.fitness_center_rounded,
-                  ),
-                  GlassTab(
-                    label: 'Plans',
-                    icon: Icons.card_membership_outlined,
-                    selectedIcon: Icons.card_membership_rounded,
-                  ),
-                ],
+                tabs: _tabs,
               )
             : null,
       ),

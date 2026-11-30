@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,7 @@ class _FakeAccess implements TrainerAccessRepository {
 }
 
 class _FakeClients implements TrainerClientRepository {
+  Completer<List<TrainerClient>>? pending;
   final mineRows = <TrainerClient>[];
   final calls = <String>[];
   static const asha = TrainerClient(
@@ -41,7 +43,7 @@ class _FakeClients implements TrainerClientRepository {
   @override
   Future<List<TrainerClient>> search(String gymId, String text) async {
     calls.add('search:$text');
-    return [asha];
+    return pending == null ? [asha] : await pending!.future;
   }
 
   @override
@@ -148,6 +150,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(access.calls.last, '$gymId:$trainerId:pat@example.com');
       expect(granted, 1);
+    },
+  );
+
+  testWidgets(
+    'editing a trainer search clears old choices and a short query stops loading',
+    (tester) async {
+      final clients = _FakeClients();
+      await tester.pumpWidget(
+        ptHarness(
+          FakePtRepository(),
+          const TakeOnMemberDialog(),
+          overrides: [
+            trainerClientRepositoryProvider.overrideWithValue(clients),
+          ],
+        ),
+      );
+      final field = find.byKey(const ValueKey('take-on-search'));
+      await tester.enterText(field, 'as');
+      await tester.pumpAndSettle();
+      expect(find.text('Asha Rao'), findsOneWidget);
+      clients.pending = Completer<List<TrainerClient>>();
+      await tester.enterText(field, 'an');
+      await tester.pump();
+      expect(find.text('Asha Rao'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      await tester.enterText(field, 'a');
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      clients.pending!.complete([_FakeClients.asha]);
+      await tester.pumpAndSettle();
+      expect(find.text('Asha Rao'), findsNothing);
     },
   );
 

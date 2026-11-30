@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router/app_routes.dart';
 import '../../app/theme/design_tokens.dart';
 import '../../shared/widgets/page_controls.dart';
+import '../admin_dashboard/providers/dashboard_providers.dart';
 import 'lead_widgets.dart';
 import 'leads.dart';
 import '../../shared/widgets/page_section.dart';
@@ -27,12 +28,16 @@ class _LeadsPageState extends ConsumerState<LeadsPage> {
   }
 
   Future<void> _add() async {
+    final openingGym = ref.read(adminGymProvider)?.gymId;
+    if (openingGym == null) return;
     final leadId = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const AddLeadSheet(),
+      builder: (_) => AddLeadSheet(gymId: openingGym),
     );
+    if (!mounted || ref.read(adminGymProvider)?.gymId != openingGym) return;
     ref.invalidate(leadsProvider);
     if (leadId != null && mounted) context.push('${AppRoutes.leads}/$leadId');
   }

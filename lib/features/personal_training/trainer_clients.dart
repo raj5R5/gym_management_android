@@ -121,34 +121,37 @@ class TakeOnMemberDialog extends ConsumerStatefulWidget {
 
 class _TakeOnMemberDialogState extends ConsumerState<TakeOnMemberDialog> {
   List<TrainerClient>? _results;
-  String _query = '';
+  int _searchId = 0;
   String? _error;
   bool _loading = false;
 
   Future<void> _search(String value) async {
     final text = value.trim();
-    _query = text;
+    final searchId = ++_searchId;
     final gymId = ref.read(ptGymIdProvider);
-    if (gymId == null || text.length < 2) {
-      setState(() => _results = null);
-      return;
-    }
-    setState(() => _loading = true);
+    setState(() {
+      _results = null;
+      _error = null;
+      _loading = gymId != null && text.length >= 2;
+    });
+    if (gymId == null || text.length < 2) return;
     try {
       final rows = await ref
           .read(trainerClientRepositoryProvider)
           .search(gymId, text);
       // Ignore answers to a query the trainer has already typed past.
-      if (mounted && text == _query) {
+      if (mounted && searchId == _searchId) {
         setState(() {
           _results = rows;
           _error = null;
         });
       }
     } on PtFailure catch (failure) {
-      if (mounted && text == _query) setState(() => _error = failure.message);
+      if (mounted && searchId == _searchId) {
+        setState(() => _error = failure.message);
+      }
     } finally {
-      if (mounted && text == _query) setState(() => _loading = false);
+      if (mounted && searchId == _searchId) setState(() => _loading = false);
     }
   }
 

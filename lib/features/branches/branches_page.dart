@@ -22,13 +22,20 @@ class _BranchesPageState extends ConsumerState<BranchesPage> {
   BranchPeriod _period = BranchPeriod.thisMonth;
 
   Future<void> _add() async {
+    final openingGym = ref.read(adminGymProvider)?.gymId;
+    if (openingGym == null) return;
     final gymId = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const AddBranchSheet(),
+      builder: (_) => AddBranchSheet(gymId: openingGym),
     );
-    if (gymId == null || !mounted) return;
+    if (gymId == null ||
+        !mounted ||
+        ref.read(adminGymProvider)?.gymId != openingGym) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     // Reload the account so the new branch's access is known, then open it.
     await ref.read(sessionControllerProvider.notifier).refreshSession();
@@ -224,7 +231,8 @@ class _BranchCard extends StatelessWidget {
 }
 
 class AddBranchSheet extends ConsumerStatefulWidget {
-  const AddBranchSheet({super.key});
+  const AddBranchSheet({super.key, required this.gymId});
+  final String gymId;
   @override
   ConsumerState<AddBranchSheet> createState() => _AddBranchSheetState();
 }
@@ -242,6 +250,10 @@ class _AddBranchSheetState extends ConsumerState<AddBranchSheet> {
   }
 
   Future<void> _save() async {
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
     if (_saving || !(_form.currentState?.validate() ?? false)) return;
     setState(() {
       _saving = true;
@@ -252,7 +264,7 @@ class _AddBranchSheetState extends ConsumerState<AddBranchSheet> {
           .read(branchRepositoryProvider)
           .create(
             name: _name.text.trim(),
-            fromGymId: ref.read(adminGymProvider)?.gymId,
+            fromGymId: widget.gymId,
             copyPlans: _copyPlans,
             copySettings: _copySettings,
           );

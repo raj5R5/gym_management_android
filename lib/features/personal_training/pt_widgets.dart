@@ -178,8 +178,9 @@ String? _rupees(
 
 /// Sells a PT package. [member] preselects the member (from their profile).
 class SellPtSheet extends ConsumerStatefulWidget {
-  const SellPtSheet({super.key, this.member});
+  const SellPtSheet({super.key, required this.gymId, this.member});
   final PtPerson? member;
+  final String gymId;
   @override
   ConsumerState<SellPtSheet> createState() => _SellPtSheetState();
 }
@@ -224,7 +225,7 @@ class _SellPtSheetState extends ConsumerState<SellPtSheet> {
       context: context,
       builder: (_) => const MemberPickerDialog(title: 'Member'),
     );
-    if (picked != null) {
+    if (mounted && picked != null) {
       setState(
         () => _member = PtPerson.fromJson({
           'id': picked.member.id,
@@ -236,8 +237,11 @@ class _SellPtSheetState extends ConsumerState<SellPtSheet> {
   }
 
   Future<void> _save() async {
-    final gym = ref.read(adminGymProvider);
-    if (gym == null || _saving || !(_form.currentState?.validate() ?? false)) {
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
+    if (_saving || !(_form.currentState?.validate() ?? false)) {
       return;
     }
     if (_member == null || _trainerId == null) {
@@ -260,7 +264,7 @@ class _SellPtSheetState extends ConsumerState<SellPtSheet> {
       final pkg = await ref
           .read(ptRepositoryProvider)
           .create(
-            gym.gymId,
+            widget.gymId,
             memberId: _member!.id,
             trainerId: _trainerId!,
             name: _name.text.trim(),
@@ -324,32 +328,39 @@ class _SellPtSheetState extends ConsumerState<SellPtSheet> {
                     : null,
                 onTap: widget.member == null && !_saving ? _pickMember : null,
               ),
-              DropdownButtonFormField<String>(
-                key: const ValueKey('pt-trainer'),
-                initialValue: _trainerId,
-                decoration: InputDecoration(
-                  labelText: 'Trainer',
-                  helperText: rates.isLoading
-                      ? 'Loading trainers…'
-                      : trainers.isEmpty
-                      ? 'Add a trainer first'
-                      : null,
+              if (rates.hasError) ...[
+                const Text('Trainers could not be loaded.'),
+                TextButton(
+                  onPressed: () => ref.invalidate(commissionRatesProvider),
+                  child: const Text('Retry'),
                 ),
-                items: [
-                  for (final rate in trainers)
-                    DropdownMenuItem(
-                      value: rate.trainer.id,
-                      child: Text(
-                        '${rate.trainer.name} · ${formatPercent(rate.percent)} commission',
-                        overflow: TextOverflow.ellipsis,
+              ] else
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('pt-trainer'),
+                  initialValue: _trainerId,
+                  decoration: InputDecoration(
+                    labelText: 'Trainer',
+                    helperText: rates.isLoading
+                        ? 'Loading trainers…'
+                        : trainers.isEmpty
+                        ? 'Add a trainer first'
+                        : null,
+                  ),
+                  items: [
+                    for (final rate in trainers)
+                      DropdownMenuItem(
+                        value: rate.trainer.id,
+                        child: Text(
+                          '${rate.trainer.name} · ${formatPercent(rate.percent)} commission',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                ],
-                isExpanded: true,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _trainerId = value),
-              ),
+                  ],
+                  isExpanded: true,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _trainerId = value),
+                ),
               const SizedBox(height: AppSpacing.sm),
               TextFormField(
                 controller: _name,
@@ -445,7 +456,13 @@ class _SellPtSheetState extends ConsumerState<SellPtSheet> {
               ],
               const SizedBox(height: AppSpacing.md),
               FilledButton(
-                onPressed: _saving ? null : _save,
+                onPressed:
+                    _saving ||
+                        rates.isLoading ||
+                        rates.hasError ||
+                        trainers.isEmpty
+                    ? null
+                    : _save,
                 child: Text(_saving ? 'Saving…' : 'Sell package'),
               ),
             ],
@@ -610,13 +627,19 @@ class MemberPtCard extends ConsumerWidget {
               ),
               TextButton.icon(
                 onPressed: () async {
+                  final openingGym = ref.read(adminGymProvider)?.gymId;
+                  if (openingGym == null) return;
                   final sold = await showModalBottomSheet<PtPackage>(
                     context: context,
+                    useRootNavigator: true,
                     isScrollControlled: true,
                     useSafeArea: true,
-                    builder: (_) => SellPtSheet(member: member),
+                    builder: (_) =>
+                        SellPtSheet(gymId: openingGym, member: member),
                   );
-                  if (sold != null) invalidatePt(ref.invalidate);
+                  if (context.mounted && sold != null) {
+                    invalidatePt(ref.invalidate);
+                  }
                 },
                 icon: const Icon(Icons.add),
                 label: const Text('Sell PT'),

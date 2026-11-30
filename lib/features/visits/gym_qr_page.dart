@@ -127,12 +127,14 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
       keepLabel: 'Keep current QR',
       destructive: true,
     );
-    if (!ok || !mounted) return;
+    if (!ok || !mounted || ref.read(adminGymProvider) != gym) return;
     final messenger = ScaffoldMessenger.of(context);
-    final repository = ref.read(gymQrRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final repository = container.read(gymQrRepositoryProvider);
     await _run(() async {
       final fresh = await repository.resetGymQr(gym.gymId);
       // The owner may have left the page; the new QR still worked.
+      if (!messenger.mounted || container.read(adminGymProvider) != gym) return;
       if (mounted) setState(() => _replaced = fresh);
       messenger.showSnackBar(
         const SnackBar(
@@ -145,8 +147,9 @@ class _GymQrPageState extends ConsumerState<GymQrPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ref.listen(adminGymProvider, (_, _) => setState(() => _replaced = null));
     final state = ref.watch(ownerGymQrProvider);
-    final qr = _replaced ?? state.asData?.value;
+    final qr = _replaced ?? (state.isLoading ? null : state.asData?.value);
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [

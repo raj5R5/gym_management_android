@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/design_tokens.dart';
 import '../../../shared/contact/member_contact.dart';
 import '../../../shared/formatting/inr.dart';
-import '../../../shared/widgets/page_section.dart';
 import '../../admin_dashboard/providers/dashboard_providers.dart';
 import '../../memberships/presentation/billing_components.dart';
 import '../models/member_overview.dart';
@@ -130,34 +129,24 @@ class MemberOverviewTile extends StatelessWidget {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                row.member.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (!compact) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                row.member.memberCode,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ],
+        Text(
+          row.member.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
+        if (!compact)
+          Text(
+            row.member.memberCode,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         const SizedBox(height: 2),
         Text(
           detail,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall?.copyWith(color: statusColor),
         ),
         if (!compact &&
@@ -201,77 +190,96 @@ class MemberOverviewTile extends StatelessWidget {
       ],
     );
     final next = _ActionPill(row: row, action: action, gym: gym);
-    // Large text or a narrow screen: the actions go under the details.
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3 ||
-        MediaQuery.sizeOf(context).width < 340;
-    return Semantics(
-      container: true,
-      label:
-          '${row.member.name}, $detail'
-          '${row.balancePaise > 0 ? ', ${formatCompactInrPaise(row.balancePaise)} due' : ''}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.md),
-        onTap: () =>
-            pushFromCard(context, memberPath(scopeFor(gym, row.member.id))),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: MemberPhotoAvatar(
-                  member: row.member,
-                  radius: compact ? 18 : 22,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: stacked
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          info,
-                          const SizedBox(height: AppSpacing.sm),
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [next, contact],
-                          ),
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: info),
-                          const SizedBox(width: AppSpacing.sm),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3 ||
+            constraints.maxWidth < 330;
+        return Semantics(
+          container: true,
+          label:
+              '${row.member.name}, $detail'
+              '${row.balancePaise > 0 ? ', ${formatCompactInrPaise(row.balancePaise)} due' : ''}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            onTap: () =>
+                pushFromCard(context, memberPath(scopeFor(gym, row.member.id))),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(
+                    child: MemberPhotoAvatar(
+                      member: row.member,
+                      radius: compact ? 18 : 22,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: stacked
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              next,
-                              const SizedBox(height: AppSpacing.xs),
-                              contact,
+                              info,
+                              const SizedBox(height: AppSpacing.sm),
+                              Wrap(
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.xs,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [next, contact],
+                              ),
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: info),
+                              const SizedBox(width: AppSpacing.sm),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  next,
+                                  const SizedBox(height: AppSpacing.xs),
+                                  contact,
+                                ],
+                              ),
                             ],
                           ),
-                        ],
-                      ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// Members as rows with a thin line between them, not a card each.
+/// Members as separate cards with a gap between them, so each member reads
+/// as one block: details on the left, the next step and contact on the right.
 class MemberOverviewList extends StatelessWidget {
   const MemberOverviewList({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) =>
-      SeparatedRows(indent: 56, children: children);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < children.length; i++) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.sm),
+        Material(
+          color: AppColors.cardFill,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            side: const BorderSide(color: AppColors.cardBorder),
+          ),
+          child: children[i],
+        ),
+      ],
+    ],
+  );
 }
 
 class _RoundIcon extends StatelessWidget {
@@ -287,11 +295,11 @@ class _RoundIcon extends StatelessWidget {
   Widget build(BuildContext context) => IconButton.outlined(
     tooltip: tooltip,
     onPressed: onPressed,
-    visualDensity: VisualDensity.compact,
+    visualDensity: VisualDensity.standard,
     iconSize: 18,
     style: IconButton.styleFrom(
       side: const BorderSide(color: AppColors.cardBorder),
-      minimumSize: const Size(40, 40),
+      minimumSize: const Size.square(kMinInteractiveDimension),
     ),
     icon: Icon(icon),
   );
@@ -316,8 +324,10 @@ class _ActionPill extends StatelessWidget {
       OverviewAction.none => 'Paid in full',
     };
     if (action == OverviewAction.none) {
-      return Padding(
+      return Container(
+        constraints: const BoxConstraints(minHeight: 36),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        alignment: Alignment.center,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -343,8 +353,8 @@ class _ActionPill extends StatelessWidget {
     return OutlinedButton(
       onPressed: () => openOverviewAction(context, gym, row),
       style: OutlinedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        minimumSize: const Size(0, 36),
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size(0, kMinInteractiveDimension),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         foregroundColor: danger ? AppPalette.accentLight : null,
         side: BorderSide(

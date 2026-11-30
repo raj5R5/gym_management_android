@@ -46,13 +46,20 @@ class _PtPageState extends ConsumerState<PtPage> {
   CommissionPeriod _period = CommissionPeriod.thisMonth;
 
   Future<void> _sell() async {
+    final openingGym = ref.read(adminGymProvider)?.gymId;
+    if (openingGym == null) return;
     final sold = await showModalBottomSheet<PtPackage>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const SellPtSheet(),
+      builder: (_) => SellPtSheet(gymId: openingGym),
     );
-    if (sold == null || !mounted) return;
+    if (sold == null ||
+        !mounted ||
+        ref.read(adminGymProvider)?.gymId != openingGym) {
+      return;
+    }
     invalidatePt(ref.invalidate);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Sold ${sold.name} to ${sold.member?.name}')),
@@ -650,6 +657,7 @@ class _PtLogSessionDialogState extends State<PtLogSessionDialog> {
     final start = widget.pkg.startDate;
     final first = DateTime(start.year, start.month, start.day);
     return AlertDialog(
+      scrollable: true,
       title: const Text('Log a session'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/theme/design_tokens.dart';
 import '../../../shared/formatting/inr.dart';
 import '../../../shared/widgets/page_section.dart';
+import '../../admin_dashboard/providers/dashboard_providers.dart';
 import '../../member_app/member_access.dart';
 import '../../memberships/data/billing_failure.dart';
 import '../../memberships/data/outstanding_dues_repository.dart';
@@ -179,6 +180,7 @@ class MemberActivityList extends ConsumerWidget {
   Future<void> _sheet(BuildContext context, Widget child) =>
       showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         builder: (context) => SafeArea(
@@ -190,7 +192,12 @@ class MemberActivityList extends ConsumerWidget {
               AppSpacing.lg,
             ),
             // Each detail card carries its own heading.
-            child: child,
+            child: Consumer(
+              builder: (context, ref, _) =>
+                  matchesScope(ref.watch(adminGymProvider), scope)
+                  ? child
+                  : const Text('Branch changed. Reopen the member.'),
+            ),
           ),
         ),
       );

@@ -1,3 +1,10 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gym_management_app/features/admin_dashboard/providers/dashboard_providers.dart';
+import 'package:gym_management_app/features/branches/branches.dart';
+import 'package:gym_management_app/features/memberships/providers/membership_providers.dart';
+import 'package:gym_management_app/features/members/import/member_import_page.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,11 +15,93 @@ import 'package:gym_management_app/features/memberships/models/billing_models.da
 
 import '../memberships/billing_fakes.dart';
 
+class _CsvPicker extends FilePickerPlatform {
+  int picks = 0;
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    picks++;
+    return [_CsvFile()];
+  }
+}
+
+final class _CsvFile extends PlatformFile {
+  @override
+  String get name => 'members.csv';
+  @override
+  Future<Uint8List> readAsBytes() async =>
+      Uint8List.fromList(utf8.encode(memberImportTemplate));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   final monthly = MembershipPlan.fromJson(planJson()); // "Monthly", ₹1,500
   final today = DateTime(2026, 11, 27);
 
   Uint8List bytes(String text) => Uint8List.fromList(utf8.encode(text));
+
+  testWidgets(
+    'retry uses the chosen file and a branch switch clears the validated preview',
+    (tester) async {
+      final original = FilePickerPlatform.instance;
+      final picker = _CsvPicker();
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = original);
+      final plans = FakeMembershipRepository()..failure = StateError('offline');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            adminGymIdsProvider.overrideWithValue(['g1', 'g2']),
+            adminGymProvider.overrideWithBuild(
+              (ref, _) => (userId: 'owner', gymId: 'g1'),
+            ),
+            branchNamesProvider.overrideWithValue({
+              'g1': 'West gym',
+              'g2': 'East gym',
+            }),
+            membershipRepositoryProvider.overrideWithValue(plans),
+          ],
+          child: const MaterialApp(home: Scaffold(body: MemberImportPage())),
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Choose CSV or Excel file'),
+        240,
+      );
+      await tester.tap(find.text('Choose CSV or Excel file'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load plans for West gym.'), findsOneWidget);
+      plans.failure = null;
+      await tester.ensureVisible(find.text('Retry loading plans'));
+      await tester.tap(find.text('Retry loading plans'));
+      await tester.pumpAndSettle();
+      expect(picker.picks, 1);
+      await tester.ensureVisible(find.text('Import 1 member'));
+      expect(find.text('West gym'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MemberImportPage)),
+      );
+      container.read(adminGymProvider.notifier).selectGym('g2');
+      await tester.pumpAndSettle();
+      expect(find.text('Import 1 member'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Choose CSV or Excel file'),
+        240,
+      );
+    },
+  );
 
   group('reading a sheet', () {
     test('CSV with quotes, a BOM and Windows line ends', () {

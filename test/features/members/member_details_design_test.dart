@@ -457,7 +457,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: card, matching: find.text('31 Mar 2026')),
+      find.descendant(of: card, matching: find.text('30 Mar 2026')),
       findsOneWidget,
     );
     expect(
@@ -529,7 +529,7 @@ void main() {
     for (final value in [
       'Monthly legacy offer',
       '1 Jan 2026 –',
-      '6 Apr 2026',
+      '5 Apr 2026',
       '₹1,000.00',
       '₹1,500.00',
     ]) {

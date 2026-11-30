@@ -271,16 +271,11 @@ class _JoinGymPageState extends ConsumerState<JoinGymPage> {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: [
-                      if (_gymName != null)
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() => _gymName = null),
-                          child: const Text('Change code'),
-                        ),
-                      const Spacer(),
                       FilledButton(
                         onPressed: _busy
                             ? null
@@ -289,6 +284,13 @@ class _JoinGymPageState extends ConsumerState<JoinGymPage> {
                           _gymName == null ? 'Find gym' : 'Send request',
                         ),
                       ),
+                      if (_gymName != null)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => setState(() => _gymName = null),
+                          child: const Text('Change code'),
+                        ),
                     ],
                   ),
                 ],

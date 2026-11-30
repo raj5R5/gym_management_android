@@ -278,34 +278,23 @@ class ReportSectionCard extends StatelessWidget {
         for (final bar in section.bars)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: 92,
-                  child: Text(
-                    bar.label,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    Text(bar.label, style: theme.textTheme.bodySmall),
+                    Text(bar.value, style: theme.textTheme.bodySmall),
+                  ],
                 ),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.sm),
-                    child: LinearProgressIndicator(
-                      minHeight: 8,
-                      value: bar.fraction,
-                      color: bar.negative ? AppPalette.amber : null,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 84,
-                  child: Text(
-                    bar.value,
-                    textAlign: TextAlign.right,
-                    style: theme.textTheme.bodySmall,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  child: LinearProgressIndicator(
+                    minHeight: 8,
+                    value: bar.fraction,
+                    color: bar.negative ? AppPalette.amber : null,
                   ),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_management_app/app/theme/design_tokens.dart';
 import 'package:gym_management_app/core/config/app_config.dart';
 import 'package:gym_management_app/features/members/photos/member_photo_providers.dart';
 import 'package:gym_management_app/app/theme/app_theme.dart';
@@ -29,36 +30,53 @@ void main() {
     ),
   ];
 
-  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        appConfigProvider.overrideWithValue(AppConfig.fromValues()),
-        memberPhotoStoreProvider.overrideWithValue(MemoryMemberPhotoStore()),
-      ],
-      child: MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: ListView(
-            children: [
-              MemberOverviewList(
-                children: [
-                  for (final r in rows)
-                    MemberOverviewTile(row: r, gym: gym, gymName: 'Iron'),
-                ],
+  Future<void> pump(WidgetTester tester, {double? cardWidth}) =>
+      tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWithValue(AppConfig.fromValues()),
+            memberPhotoStoreProvider.overrideWithValue(
+              MemoryMemberPhotoStore(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            home: Scaffold(
+              body: SizedBox(
+                width: cardWidth,
+                child: ListView(
+                  children: [
+                    MemberOverviewList(
+                      children: [
+                        for (final r in rows)
+                          MemberOverviewTile(row: r, gym: gym, gymName: 'Iron'),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
-  testWidgets('members are rows with lines between them, not cards', (
+  testWidgets('each member is its own card with a gap between them', (
     tester,
   ) async {
     await pump(tester);
     expect(find.byType(GlassCard), findsNothing);
-    expect(find.byType(Divider), findsNWidgets(rows.length - 1));
+    expect(find.byType(Divider), findsNothing);
+    final cards = find.descendant(
+      of: find.byType(MemberOverviewList),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Material && widget.color == AppColors.cardFill,
+      ),
+    );
+    expect(cards, findsNWidgets(rows.length));
+    // Cards do not touch: the next one starts below the previous one's end.
+    final first = tester.getRect(cards.at(0));
+    final second = tester.getRect(cards.at(1));
+    expect(second.top - first.bottom, greaterThan(0));
     // Each row keeps its one next step and quick contact.
     expect(find.text('Collect ₹1,000'), findsOneWidget);
     expect(find.text('Renew'), findsOneWidget);
@@ -67,6 +85,28 @@ void main() {
     expect(find.byTooltip('WhatsApp Aarav'), findsNWidgets(3));
   });
 
+  testWidgets(
+    'a narrow card stacks on a wide screen and keeps contact targets separate',
+    (tester) async {
+      await pump(tester, cardWidth: 320);
+      final name = find.text(rows.first.member.name).first;
+      final code = find.text(rows.first.member.memberCode).first;
+      final call = find.byTooltip('Call Aarav').first;
+      final chat = find.byTooltip('WhatsApp Aarav').first;
+      expect(tester.widget<Text>(name).maxLines, 2);
+      expect(
+        tester.getTopLeft(code).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(name).dy),
+      );
+      expect(
+        tester.getTopLeft(call).dy,
+        greaterThan(tester.getBottomLeft(code).dy),
+      );
+      expect(tester.getSize(call), const Size.square(48));
+      expect(tester.getSize(chat), const Size.square(48));
+      expect(tester.getRect(call).overlaps(tester.getRect(chat)), isFalse);
+    },
+  );
   testWidgets('large text on a narrow phone stacks the actions cleanly', (
     tester,
   ) async {

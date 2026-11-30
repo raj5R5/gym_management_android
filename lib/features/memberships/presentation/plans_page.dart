@@ -1,6 +1,8 @@
 import '../../../shared/widgets/icon_label.dart';
 import '../../../shared/widgets/field_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import '../../../app/navigation/form_navigation_guard.dart';
 import '../../../app/theme/design_tokens.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -86,6 +88,11 @@ class _PlansPageState extends ConsumerState<PlansPage> {
             alignment: Alignment.centerLeft,
             child: FilterChip(
               label: const Text('Active only'),
+              labelStyle: TextStyle(
+                color: _activeOnly
+                    ? AppPalette.onAccent
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
               selected: _activeOnly,
               onSelected: (selected) => setState(() {
                 _activeOnly = selected;
@@ -181,6 +188,15 @@ class _PlanEditor extends ConsumerStatefulWidget {
 }
 
 class _PlanEditorState extends ConsumerState<_PlanEditor> {
+  bool _saved = false;
+  late final List<Object?> _initialValues;
+  List<Object?> get _values => [
+    _name.text,
+    _description.text,
+    _duration.text,
+    _price.text,
+    _status,
+  ];
   final _form = GlobalKey<FormState>();
   final _scroll = ScrollController();
   late final TextEditingController _name, _description, _duration, _price;
@@ -200,6 +216,7 @@ class _PlanEditorState extends ConsumerState<_PlanEditor> {
           : '${plan.pricePaise ~/ 100}.${(plan.pricePaise % 100).toString().padLeft(2, '0')}',
     );
     _status = plan?.status ?? 'active';
+    _initialValues = _values;
   }
 
   @override
@@ -218,8 +235,10 @@ class _PlanEditorState extends ConsumerState<_PlanEditor> {
     final blocked =
         mutation.error is BillingFailure &&
         (mutation.error as BillingFailure).uncertain;
-    return PopScope(
-      canPop: !busy,
+    return FormNavigationGuard(
+      path: '${AppRoutes.plans}/${widget.plan?.id ?? 'new'}',
+      busy: () => ref.read(planMutationProvider(widget.scope)).isLoading,
+      dirty: () => !_saved && !listEquals(_initialValues, _values),
       child: ListView(
         controller: _scroll,
         padding: const EdgeInsets.all(16),
@@ -269,6 +288,7 @@ class _PlanEditorState extends ConsumerState<_PlanEditor> {
           ],
           Form(
             key: _form,
+            onChanged: () => setState(() {}),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -390,6 +410,7 @@ class _PlanEditorState extends ConsumerState<_PlanEditor> {
                             _scroll.jumpTo(0);
                             return;
                           }
+                          setState(() => _saved = true);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(

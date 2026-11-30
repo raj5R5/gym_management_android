@@ -178,11 +178,12 @@ final visitRepositoryProvider = Provider<VisitRepository>(
   (ref) => VisitRepository(ref.watch(authenticatedApiClientProvider)),
 );
 
-final todayVisitsProvider = FutureProvider.autoDispose<TodayVisits?>((ref) {
-  final gym = ref.watch(adminGymProvider);
-  if (gym == null) return null;
-  return ref.watch(visitRepositoryProvider).today(gym.gymId);
-}, retry: (_, _) => null);
+final todayVisitsProvider = FutureProvider.autoDispose
+    .family<TodayVisits?, int>((ref, page) {
+      final gym = ref.watch(adminGymProvider);
+      if (gym == null) return null;
+      return ref.watch(visitRepositoryProvider).today(gym.gymId, page: page);
+    }, retry: (_, _) => null);
 
 final memberVisitHistoryProvider = FutureProvider.autoDispose
     .family<MemberVisitHistory?, String>((ref, memberId) {

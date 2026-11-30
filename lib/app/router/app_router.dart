@@ -288,6 +288,7 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: 'new',
+                onExit: protectForm,
                 builder: (_, state) =>
                     TrainerFormPage(gymId: state.uri.queryParameters['gymId']),
               ),
@@ -300,6 +301,7 @@ GoRouter createAppRouter({
                 routes: [
                   GoRoute(
                     path: 'edit',
+                    onExit: protectForm,
                     builder: (_, state) => TrainerFormPage(
                       trainerId: state.pathParameters['trainerId']!,
                       gymId: state.uri.queryParameters['gymId'],
@@ -318,11 +320,13 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: 'new',
+                onExit: protectForm,
                 builder: (_, state) =>
                     PlanFormPage(gymId: state.uri.queryParameters['gymId']),
               ),
               GoRoute(
                 path: ':planId',
+                onExit: protectForm,
                 builder: (_, state) => PlanFormPage(
                   gymId: state.uri.queryParameters['gymId'],
                   planId: state.pathParameters['planId'],
@@ -414,6 +418,7 @@ GoRouter createAppRouter({
               ),
               GoRoute(
                 path: 'settings',
+                onExit: protectForm,
                 builder: (_, _) => const GymSettingsPage(),
               ),
               GoRoute(

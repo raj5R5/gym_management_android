@@ -145,7 +145,8 @@ class LeadTile extends ConsumerWidget {
 
 /// Add an enquiry: who, how they heard about us, and when to follow up.
 class AddLeadSheet extends ConsumerStatefulWidget {
-  const AddLeadSheet({super.key});
+  const AddLeadSheet({super.key, required this.gymId});
+  final String gymId;
   @override
   ConsumerState<AddLeadSheet> createState() => _AddLeadSheetState();
 }
@@ -174,12 +175,15 @@ class _AddLeadSheetState extends ConsumerState<AddLeadSheet> {
       context: context,
       builder: (_) => const MemberPickerDialog(title: 'Referred by'),
     );
-    if (picked != null) setState(() => _referrer = picked);
+    if (mounted && picked != null) setState(() => _referrer = picked);
   }
 
   Future<void> _save() async {
-    final gym = ref.read(adminGymProvider);
-    if (gym == null || _saving || !(_form.currentState?.validate() ?? false)) {
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
+    if (_saving || !(_form.currentState?.validate() ?? false)) {
       return;
     }
     setState(() {
@@ -190,7 +194,7 @@ class _AddLeadSheetState extends ConsumerState<AddLeadSheet> {
       final lead = await ref
           .read(leadRepositoryProvider)
           .create(
-            gym.gymId,
+            widget.gymId,
             firstName: _first.text.trim(),
             lastName: _last.text.trim().isEmpty ? null : _last.text.trim(),
             phone: _phone.text.trim(),
@@ -357,48 +361,85 @@ class _MemberPickerState extends ConsumerState<MemberPickerDialog> {
   String _query = '';
   @override
   Widget build(BuildContext context) {
-    final results = _query.length < 2
-        ? null
-        : ref.watch(
-            memberOverviewProvider(
-              MemberOverviewQuery(search: _query, limit: 8),
+    final provider = memberOverviewProvider(
+      MemberOverviewQuery(search: _query, limit: 8),
+    );
+    final results = _query.length < 2 ? null : ref.watch(provider);
+    final page = results?.asData?.value;
+    final message = _query.length < 2
+        ? 'Type at least two characters.'
+        : results?.hasError == true
+        ? 'Members could not be loaded.'
+        : page?.rows.isEmpty == true
+        ? 'No matching members.'
+        : null;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: widget.title,
+                    hintText: 'Name, code or phone',
+                    prefixIcon: const Icon(Icons.search),
+                  ),
+                  onChanged: (value) => setState(() => _query = value.trim()),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (message != null)
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          Text(message),
+                          if (results?.hasError == true)
+                            TextButton(
+                              onPressed: () => ref.invalidate(provider),
+                              child: const Text('Retry'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (page == null)
+                  const LinearProgressIndicator(minHeight: 2)
+                else
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final row in page.rows)
+                          ListTile(
+                            title: Text(row.member.name),
+                            subtitle: Text(row.member.memberCode),
+                            onTap: () => Navigator.pop(context, row),
+                          ),
+                      ],
+                    ),
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+              ],
             ),
-          );
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 320,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Search members',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (value) => setState(() => _query = value.trim()),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (results?.asData?.value case final page?)
-              for (final row in page.rows)
-                ListTile(
-                  dense: true,
-                  title: Text(row.member.name),
-                  subtitle: Text(row.member.memberCode),
-                  onTap: () => Navigator.pop(context, row),
-                )
-            else if (results?.isLoading ?? false)
-              const LinearProgressIndicator(minHeight: 2),
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ],
     );
   }
 }

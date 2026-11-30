@@ -226,7 +226,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                     TextButton.icon(
                       onPressed: _busy
                           ? null
-                          : () => context.go(AppRoutes.login),
+                          : () => context.push(AppRoutes.login),
                       icon: const Icon(Icons.email_outlined),
                       label: const Text('Sign in with email and password'),
                     ),

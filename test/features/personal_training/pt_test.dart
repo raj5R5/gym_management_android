@@ -156,7 +156,7 @@ void main() {
         'memberCode': 'ME001',
       });
       await tester.pumpWidget(
-        ptHarness(repository, SellPtSheet(member: member)),
+        ptHarness(repository, SellPtSheet(gymId: gymId, member: member)),
       );
       await tester.pumpAndSettle();
       expect(find.text('Riya Shah'), findsOneWidget);

@@ -41,79 +41,79 @@ class _QrScanPageState extends State<QrScanPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      MobileScanner(
-        controller: _controller,
-        onDetect: _onDetect,
-        errorBuilder: (context, error) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.no_photography_outlined, size: 48),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  error.errorCode == MobileScannerErrorCode.permissionDenied
-                      ? widget.cameraOffHint
-                      : 'The camera couldn’t start. Try again.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Back'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      // A square guide showing where to hold the code.
-      IgnorePointer(
-        child: Center(
-          child: Container(
-            width: 240,
-            height: 240,
-            decoration: BoxDecoration(
-              border: Border.all(color: AppPalette.pearl, width: 3),
-              borderRadius: BorderRadius.circular(AppRadii.xl),
-            ),
-          ),
-        ),
-      ),
-      Positioned(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        bottom: AppSpacing.xl,
+  Widget build(BuildContext context) => MobileScanner(
+    controller: _controller,
+    onDetect: _onDetect,
+    errorBuilder: (context, error) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            const Icon(Icons.no_photography_outlined, size: 48),
+            const SizedBox(height: AppSpacing.md),
             Text(
-              widget.prompt,
+              error.errorCode == MobileScannerErrorCode.permissionDenied
+                  ? widget.cameraOffHint
+                  : 'The camera couldn’t start. Try again.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppPalette.pearl),
             ),
             const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton.filledTonal(
-                  tooltip: 'Torch',
-                  onPressed: _controller.toggleTorch,
-                  icon: const Icon(Icons.flashlight_on_outlined),
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                ),
-              ],
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Back'),
             ),
           ],
         ),
       ),
-    ],
+    ),
+    overlayBuilder: (context, constraints) => Stack(
+      fit: StackFit.expand,
+      children: [
+        // A square guide showing where to hold the code.
+        IgnorePointer(
+          child: Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(color: AppPalette.pearl, width: 3),
+                borderRadius: BorderRadius.circular(AppRadii.xl),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: AppSpacing.lg,
+          right: AppSpacing.lg,
+          bottom: AppSpacing.xl,
+          child: Column(
+            children: [
+              Text(
+                widget.prompt,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppPalette.pearl),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'Torch',
+                    onPressed: _controller.toggleTorch,
+                    icon: const Icon(Icons.flashlight_on_outlined),
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }

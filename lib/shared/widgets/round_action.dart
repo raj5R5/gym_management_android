@@ -57,8 +57,6 @@ class RoundAction extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium,
             ),
           ],
@@ -74,8 +72,22 @@ class RoundActionRow extends StatelessWidget {
   final List<RoundAction> actions;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [for (final action in actions) Expanded(child: action)],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final fontSize = Theme.of(context).textTheme.labelMedium!.fontSize!;
+      final minWidth =
+          64 * MediaQuery.textScalerOf(context).scale(fontSize) / fontSize;
+      final perRow = actions.isEmpty || constraints.maxWidth < 2 * minWidth
+          ? 1
+          : constraints.maxWidth >= actions.length * minWidth
+          ? actions.length
+          : 2;
+      return Wrap(
+        children: [
+          for (final action in actions)
+            SizedBox(width: constraints.maxWidth / perRow, child: action),
+        ],
+      );
+    },
   );
 }

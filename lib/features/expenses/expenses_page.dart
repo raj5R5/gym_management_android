@@ -10,6 +10,7 @@ import '../memberships/models/billing_models.dart';
 import 'expenses.dart';
 import '../../shared/widgets/confirm_dialog.dart';
 import '../../shared/widgets/page_section.dart';
+import '../../shared/widgets/page_controls.dart';
 
 const _months = [
   'January',
@@ -39,13 +40,14 @@ class ExpensesPage extends ConsumerStatefulWidget {
 class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   /// Months back from the current month; 0 = this month (server default).
   int _monthsBack = 0;
+  int _page = 1;
 
   ExpensePeriod get _period {
-    if (_monthsBack == 0) return (from: null, to: null, page: 1);
+    if (_monthsBack == 0) return (from: null, to: null, page: _page);
     final now = DateTime.now();
     final first = DateTime(now.year, now.month - _monthsBack);
     final last = DateTime(first.year, first.month + 1, 0);
-    return (from: _iso(first), to: _iso(last), page: 1);
+    return (from: _iso(first), to: _iso(last), page: _page);
   }
 
   String get _monthLabel {
@@ -60,13 +62,17 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Future<void> _add() async {
-    final added = await showModalBottomSheet<bool>(
+    final openingGym = ref.read(adminGymProvider)?.gymId;
+    if (openingGym == null) return;
+    await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
+      enableDrag: false,
+      showDragHandle: false,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const AddExpenseSheet(),
+      builder: (_) => AddExpenseSheet(gymId: openingGym),
     );
-    if (added == true) _changed();
   }
 
   Future<void> _remove(Expense expense) async {
@@ -76,14 +82,30 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       context,
       title:
           'Remove ${formatInrPaise(expense.amountPaise)} ${expense.category.label.toLowerCase()} expense?',
-      message: 'It will no longer count towards profit.',
+      message: [
+        MaterialLocalizations.of(
+          context,
+        ).formatMediumDate(DateTime.parse(expense.spentOn)),
+        if (expense.note?.isNotEmpty == true) expense.note!,
+        'It will no longer count towards profit.',
+      ].join('\n'),
       keepLabel: 'Keep expense',
       confirmLabel: 'Remove expense',
       destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted || ref.read(adminGymProvider) != gym) return;
+    final lastOnPage =
+        _page > 1 &&
+        ref.read(expensesProvider(_period)).asData?.value?.expenses.length == 1;
+    final period = _period;
     try {
       await ref.read(expenseRepositoryProvider).remove(gym.gymId, expense.id);
+      if (!mounted) return;
+      if (lastOnPage &&
+          period == _period &&
+          ref.read(adminGymProvider) == gym) {
+        setState(() => _page--);
+      }
       _changed();
     } on ExpenseFailure catch (failure) {
       if (mounted) {
@@ -97,6 +119,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    ref.listen(adminGymProvider, (_, _) => setState(() => _page = 1));
     final state = ref.watch(expensesProvider(_period));
     final data = state.asData?.value;
     return Scaffold(
@@ -120,7 +143,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
             children: [
               IconButton(
                 tooltip: 'Previous month',
-                onPressed: () => setState(() => _monthsBack++),
+                onPressed: () => setState(() {
+                  _monthsBack++;
+                  _page = 1;
+                }),
                 icon: const Icon(Icons.chevron_left),
               ),
               Expanded(
@@ -134,7 +160,10 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 tooltip: 'Next month',
                 onPressed: _monthsBack == 0
                     ? null
-                    : () => setState(() => _monthsBack--),
+                    : () => setState(() {
+                        _monthsBack--;
+                        _page = 1;
+                      }),
                 icon: const Icon(Icons.chevron_right),
               ),
             ],
@@ -221,8 +250,6 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         expense.note == null
                             ? expense.category.label
                             : '${expense.category.label} · ${expense.note}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
                         MaterialLocalizations.of(
@@ -243,6 +270,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     ),
                 ],
               ),
+            PageControls(
+              page: data.pagination.page,
+              total: data.pagination.total,
+              previous: _page > 1 ? () => setState(() => _page--) : null,
+              next: data.pagination.hasNext
+                  ? () => setState(() => _page++)
+                  : null,
+            ),
           ],
         ],
       ),
@@ -251,7 +286,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
 }
 
 class AddExpenseSheet extends ConsumerStatefulWidget {
-  const AddExpenseSheet({super.key});
+  const AddExpenseSheet({super.key, required this.gymId});
+  final String gymId;
   @override
   ConsumerState<AddExpenseSheet> createState() => _AddExpenseSheetState();
 }
@@ -274,25 +310,31 @@ class _AddExpenseSheetState extends ConsumerState<AddExpenseSheet> {
   }
 
   Future<void> _save() async {
-    final gym = ref.read(adminGymProvider);
-    if (gym == null || _saving || !(_form.currentState?.validate() ?? false)) {
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
+    if (_saving || !(_form.currentState?.validate() ?? false)) {
       return;
     }
     setState(() {
       _saving = true;
       _error = null;
     });
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref
           .read(expenseRepositoryProvider)
           .create(
-            gym.gymId,
+            widget.gymId,
             category: _category,
             amountPaise: parsePaymentRupees(_amount.text),
             spentOn: CalendarDate.fromPicker(_day).toString(),
             paymentMethod: _method.wireValue,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
           );
+      container.invalidate(expensesProvider);
+      container.invalidate(dashboardProvider);
       if (mounted) Navigator.pop(context, true);
     } on ExpenseFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
@@ -305,119 +347,131 @@ class _AddExpenseSheetState extends ConsumerState<AddExpenseSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        top: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-      ),
-      child: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Add expense', style: theme.textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  for (final category in ExpenseCategory.values)
-                    ChoiceChip(
-                      avatar: Icon(category.icon, size: 16),
-                      label: Text(category.label),
-                      selected: category == _category,
-                      onSelected: _saving
-                          ? null
-                          : (_) => setState(() => _category = category),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                key: const ValueKey('expense-amount'),
-                controller: _amount,
-                enabled: !_saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+    return PopScope(
+      canPop: !_saving,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppSpacing.lg,
+          right: AppSpacing.lg,
+          top: AppSpacing.lg,
+          bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+        ),
+        child: Form(
+          key: _form,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Add expense', style: theme.textTheme.titleLarge),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final category in ExpenseCategory.values)
+                      ChoiceChip(
+                        avatar: Icon(category.icon, size: 16),
+                        label: Text(category.label),
+                        selected: category == _category,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() => _category = category),
+                      ),
+                  ],
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (₹)',
-                  prefixIcon: Icon(Icons.currency_rupee),
-                ),
-                validator: (value) {
-                  try {
-                    parsePaymentRupees(value ?? '');
-                    return null;
-                  } on FormatException {
-                    return 'Enter an amount like 2500 or 2500.50';
-                  }
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: _day,
-                                firstDate: DateTime(2000),
-                                lastDate: DateTime.now(),
-                              );
-                              if (picked != null) setState(() => _day = picked);
-                            },
-                      icon: const Icon(Icons.event_outlined),
-                      label: Text(localizations.formatMediumDate(_day)),
-                    ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  key: const ValueKey('expense-amount'),
+                  controller: _amount,
+                  enabled: !_saving,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: DropdownButtonFormField<PaymentMethod>(
-                      initialValue: _method,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Paid by'),
-                      items: [
-                        for (final method in PaymentMethod.values)
-                          DropdownMenuItem(
-                            value: method,
-                            child: Text(method.label),
-                          ),
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() => _method = value!),
+                  decoration: const InputDecoration(
+                    labelText: 'Amount (₹)',
+                    prefixIcon: Icon(Icons.currency_rupee),
+                  ),
+                  validator: (value) {
+                    try {
+                      parsePaymentRupees(value ?? '');
+                      return null;
+                    } on FormatException {
+                      return 'Enter an amount like 2500 or 2500.50';
+                    }
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () async {
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: _day,
+                                  firstDate: DateTime(2000),
+                                  lastDate: DateTime.now(),
+                                );
+                                if (picked != null) {
+                                  setState(() => _day = picked);
+                                }
+                              },
+                        icon: const Icon(Icons.event_outlined),
+                        label: Text(localizations.formatMediumDate(_day)),
+                      ),
                     ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: DropdownButtonFormField<PaymentMethod>(
+                        initialValue: _method,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Paid by'),
+                        items: [
+                          for (final method in PaymentMethod.values)
+                            DropdownMenuItem(
+                              value: method,
+                              child: Text(method.label),
+                            ),
+                        ],
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _method = value!),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextFormField(
+                  controller: _note,
+                  enabled: !_saving,
+                  maxLength: 500,
+                  decoration: const InputDecoration(
+                    labelText: 'Note (optional)',
+                    hintText: 'November rent',
+                    counterText: '',
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _note,
-                enabled: !_saving,
-                maxLength: 500,
-                decoration: const InputDecoration(
-                  labelText: 'Note (optional)',
-                  hintText: 'November rent',
-                  counterText: '',
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(_saving ? 'Saving…' : 'Save expense'),
                 ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
               ],
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Saving…' : 'Save expense'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

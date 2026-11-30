@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
+import '../../app/router/app_routes.dart';
+import '../../app/navigation/form_navigation_guard.dart';
 import '../../app/theme/design_tokens.dart';
 import '../admin_dashboard/providers/dashboard_providers.dart';
 import 'gym_settings.dart';
@@ -78,11 +81,35 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   late final _upiName = TextEditingController(
     text: widget.initial.upiPayeeName ?? '',
   );
+  final _focusNodes = <Key, FocusNode>{};
+  FocusNode _focus(Key key) => _focusNodes.putIfAbsent(key, FocusNode.new);
   bool _saving = false;
+  List<String?> get _values => [
+    _timezone,
+    _gstin.text,
+    _line1.text,
+    _line2.text,
+    _city.text,
+    _state.text,
+    _postal.text,
+    _upiId.text,
+    _upiName.text,
+  ];
+  late List<String?> _savedValues;
+
+  @override
+  void initState() {
+    super.initState();
+    _savedValues = _values;
+  }
+
   String? _error;
 
   @override
   void dispose() {
+    for (final node in _focusNodes.values) {
+      node.dispose();
+    }
     for (final controller in [
       _gstin,
       _line1,
@@ -112,7 +139,18 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   ].any((c) => c.text.trim().isNotEmpty);
 
   Future<void> _save() async {
-    if (_saving || !(_form.currentState?.validate() ?? false)) return;
+    if (_saving) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      final field = invalid.first;
+      _focusNodes[field.widget.key]?.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (field.mounted) {
+          Scrollable.ensureVisible(field.context, alignment: 0.25);
+        }
+      });
+      return;
+    }
     final changes = <String, Object?>{
       if (_timezone != null) 'timezone': _timezone,
       'gstin': _optional(_gstin)?.toUpperCase(),
@@ -137,13 +175,18 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
           .read(gymSettingsRepositoryProvider)
           .update(widget.gym.gymId, changes);
       if (!mounted) return;
+      setState(() {
+        _savedValues = _values;
+        _saving = false;
+      });
       ref.invalidate(gymSettingsProvider);
       // Dates and "today" on the dashboard depend on the timezone.
       ref.invalidate(dashboardProvider);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Gym settings saved')));
-      Navigator.of(context).maybePop();
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) Navigator.of(context).maybePop();
     } on GymSettingsFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
     } finally {
@@ -161,200 +204,209 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
           !commonGymTimezones.any((zone) => zone.$1 == current))
         (current, current),
     ];
-    return Form(
-      key: _form,
-      // Not a lazy ListView: off-screen fields must stay built so the Form
-      // validates them (a disposed field is silently skipped).
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Gym settings', style: theme.textTheme.headlineMedium),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Used for membership dates, receipts and today’s figures.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    return FormNavigationGuard(
+      path: AppRoutes.gymSettings,
+      dirty: () => !listEquals(_savedValues, _values),
+      busy: () => _saving,
+      child: Form(
+        onChanged: () => setState(() {}),
+        key: _form,
+        // Not a lazy ListView: off-screen fields must stay built so the Form
+        // validates them (a disposed field is silently skipped).
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Gym settings', style: theme.textTheme.headlineMedium),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Used for membership dates, receipts and today’s figures.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            PlainBlock(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Timezone', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Membership start and end dates, expiry and “today” follow this timezone.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (!widget.initial.timezoneConfigured) ...[
-                    const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.lg),
+              PlainBlock(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Timezone', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Not set yet. Until you choose one, the gym uses UTC, '
-                      'which is 5½ hours behind India.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppPalette.amber,
+                      'Membership start and end dates, expiry and “today” follow this timezone.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (!widget.initial.timezoneConfigured) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Not set yet. Until you choose one, the gym uses UTC, '
+                        'which is 5½ hours behind India.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppPalette.amber,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('timezone'),
+                      focusNode: _focus(const ValueKey('timezone')),
+                      initialValue: _timezone,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Gym timezone',
+                        prefixIcon: Icon(Icons.schedule_outlined),
+                      ),
+                      items: [
+                        for (final zone in zones)
+                          DropdownMenuItem(
+                            value: zone.$1,
+                            child: Text(
+                              zone.$1 == zone.$2
+                                  ? zone.$1
+                                  : '${zone.$2} · ${zone.$1}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      validator: (value) =>
+                          value == null ? 'Choose your gym’s timezone' : null,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _timezone = value),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              PlainBlock(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Tax', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Optional. Add it if your gym is GST registered, so it can appear on receipts.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      key: const ValueKey('gstin'),
+                      focusNode: _focus(const ValueKey('gstin')),
+                      controller: _gstin,
+                      enabled: !_saving,
+                      textCapitalization: TextCapitalization.characters,
+                      maxLength: 15,
+                      decoration: const InputDecoration(
+                        labelText: 'GST number (optional)',
+                        hintText: '15-character GSTIN',
+                        counterText: '',
+                        prefixIcon: Icon(Icons.receipt_long_outlined),
+                      ),
+                      validator: (value) {
+                        final text = (value ?? '').trim().toUpperCase();
+                        if (text.isEmpty || gstinPattern.hasMatch(text)) {
+                          return null;
+                        }
+                        return 'Enter a 15-character GST number';
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              PlainBlock(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Gym address', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Optional. Shown on receipts. Leave every field empty to remove it.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _field(_line1, 'Address line 1', 200, required: true),
+                    _field(_line2, 'Address line 2 (optional)', 200),
+                    _field(_city, 'City', 100, required: true),
+                    _field(_state, 'State (optional)', 100),
+                    _field(
+                      _postal,
+                      'PIN code (optional)',
+                      12,
+                      keyboard: TextInputType.number,
+                      validator: (value) =>
+                          value.isEmpty ||
+                              RegExp(r'^[A-Za-z0-9 -]{3,12}$').hasMatch(value)
+                          ? null
+                          : 'Enter a valid PIN code',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              PlainBlock(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('UPI payments', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Optional. Lets members pay by scanning a QR with GPay, PhonePe or Paytm.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      key: const ValueKey('upiId'),
+                      focusNode: _focus(const ValueKey('upiId')),
+                      controller: _upiId,
+                      enabled: !_saving,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'UPI ID (optional)',
+                        hintText: 'yourgym@okaxis',
+                        prefixIcon: Icon(Icons.qr_code_2),
+                      ),
+                      validator: (value) {
+                        final text = (value ?? '').trim().toLowerCase();
+                        if (text.isEmpty || upiIdPattern.hasMatch(text)) {
+                          return null;
+                        }
+                        return 'Enter a UPI ID like yourgym@okaxis';
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      key: const ValueKey('upiPayeeName'),
+                      controller: _upiName,
+                      enabled: !_saving,
+                      maxLength: 50,
+                      decoration: const InputDecoration(
+                        labelText: 'Name shown in UPI apps (optional)',
+                        counterText: '',
                       ),
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.md),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('timezone'),
-                    initialValue: _timezone,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Gym timezone',
-                      prefixIcon: Icon(Icons.schedule_outlined),
-                    ),
-                    items: [
-                      for (final zone in zones)
-                        DropdownMenuItem(
-                          value: zone.$1,
-                          child: Text(
-                            zone.$1 == zone.$2
-                                ? zone.$1
-                                : '${zone.$2} · ${zone.$1}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    validator: (value) =>
-                        value == null ? 'Choose your gym’s timezone' : null,
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _timezone = value),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            PlainBlock(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Tax', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Optional. Add it if your gym is GST registered, so it can appear on receipts.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    key: const ValueKey('gstin'),
-                    controller: _gstin,
-                    enabled: !_saving,
-                    textCapitalization: TextCapitalization.characters,
-                    maxLength: 15,
-                    decoration: const InputDecoration(
-                      labelText: 'GST number (optional)',
-                      hintText: '15-character GSTIN',
-                      counterText: '',
-                      prefixIcon: Icon(Icons.receipt_long_outlined),
-                    ),
-                    validator: (value) {
-                      final text = (value ?? '').trim().toUpperCase();
-                      if (text.isEmpty || gstinPattern.hasMatch(text)) {
-                        return null;
-                      }
-                      return 'Enter a 15-character GST number';
-                    },
-                  ),
-                ],
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check),
+                label: Text(_saving ? 'Saving…' : 'Save settings'),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            PlainBlock(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Gym address', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Optional. Shown on receipts. Leave every field empty to remove it.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _field(_line1, 'Address line 1', 200, required: true),
-                  _field(_line2, 'Address line 2 (optional)', 200),
-                  _field(_city, 'City', 100, required: true),
-                  _field(_state, 'State (optional)', 100),
-                  _field(
-                    _postal,
-                    'PIN code (optional)',
-                    12,
-                    keyboard: TextInputType.number,
-                    validator: (value) =>
-                        value.isEmpty ||
-                            RegExp(r'^[A-Za-z0-9 -]{3,12}$').hasMatch(value)
-                        ? null
-                        : 'Enter a valid PIN code',
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            PlainBlock(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('UPI payments', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Optional. Lets members pay by scanning a QR with GPay, PhonePe or Paytm.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    key: const ValueKey('upiId'),
-                    controller: _upiId,
-                    enabled: !_saving,
-                    keyboardType: TextInputType.emailAddress,
-                    autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'UPI ID (optional)',
-                      hintText: 'yourgym@okaxis',
-                      prefixIcon: Icon(Icons.qr_code_2),
-                    ),
-                    validator: (value) {
-                      final text = (value ?? '').trim().toLowerCase();
-                      if (text.isEmpty || upiIdPattern.hasMatch(text)) {
-                        return null;
-                      }
-                      return 'Enter a UPI ID like yourgym@okaxis';
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextFormField(
-                    key: const ValueKey('upiPayeeName'),
-                    controller: _upiName,
-                    enabled: !_saving,
-                    maxLength: 50,
-                    decoration: const InputDecoration(
-                      labelText: 'Name shown in UPI apps (optional)',
-                      counterText: '',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
             ],
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: _saving
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.check),
-              label: Text(_saving ? 'Saving…' : 'Save settings'),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -370,6 +422,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   }) => Padding(
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: TextFormField(
+      key: ValueKey(label),
+      focusNode: _focus(ValueKey(label)),
       controller: controller,
       enabled: !_saving,
       maxLength: max,

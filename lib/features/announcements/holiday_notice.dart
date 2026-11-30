@@ -59,7 +59,7 @@ class OwnerHolidayNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final holidays = ref.watch(ownerHolidaysProvider).asData?.value;
     if (holidays == null || holidays.isEmpty) return const SizedBox.shrink();
-    final visits = ref.watch(todayVisitsProvider).asData?.value;
+    final visits = ref.watch(todayVisitsProvider(1)).asData?.value;
     if (visits == null) return const SizedBox.shrink();
     return HolidayNotice(
       holidays: holidays.where((h) => h.status == 'active'),

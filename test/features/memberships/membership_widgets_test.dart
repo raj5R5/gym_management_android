@@ -1,3 +1,4 @@
+import 'package:gym_management_app/shared/widgets/glass_tab_bar.dart';
 import 'package:gym_management_app/features/members/photos/member_photo_providers.dart';
 import 'package:gym_management_app/features/adjustments/adjustments.dart';
 import '../money/adjustment_fakes.dart';
@@ -210,13 +211,13 @@ void main() {
         find.textContaining('already has an unexpired membership'),
         findsOneWidget,
       );
-      expect(find.text('12 Dec 2026'), findsOneWidget);
+      expect(find.text('11 Dec 2026'), findsOneWidget);
       expect(find.text('Review purchase'), findsNothing);
       expect(billing.purchases, isEmpty);
       await tap(tester, find.text('View existing membership & payments'));
       expect(find.byType(RenewalConfirmationSheet), findsNothing);
       expect(find.text('Membership details'), findsOneWidget);
-      expect(find.text('Record Payment'), findsOneWidget);
+      expect(find.text('Record payment'), findsOneWidget);
     },
   );
   testWidgets(
@@ -225,19 +226,19 @@ void main() {
       await pump(tester);
       members.historyRecords = [subscriptionJson()..['endDate'] = '2026-12-12'];
       await detail(tester);
-      expect(find.text('Record Payment'), findsOneWidget);
+      expect(find.text('Record payment'), findsOneWidget);
       await tap(tester, find.text('Review renewal'));
       expect(
         find.textContaining('already has an unexpired membership'),
         findsOneWidget,
       );
-      expect(find.text('12 Dec 2026'), findsOneWidget);
+      expect(find.text('11 Dec 2026'), findsOneWidget);
       expect(find.text('Confirm Renewal'), findsNothing);
       expect(billing.renewals, isEmpty);
       await tap(tester, find.text('View existing membership & payments'));
       expect(find.byType(RenewalConfirmationSheet), findsNothing);
       expect(find.text('Membership details'), findsOneWidget);
-      expect(find.text('Record Payment'), findsOneWidget);
+      expect(find.text('Record payment'), findsOneWidget);
     },
   );
   testWidgets(
@@ -383,9 +384,7 @@ void main() {
       expect(find.textContaining('Renewal starts:'), findsOneWidget);
       expect(find.textContaining('Renewal ends:'), findsOneWidget);
       expect(
-        find.textContaining(
-          'Renewal and any initial payment are saved together',
-        ),
+        find.textContaining('Any payment you enter is saved with the renewal'),
         findsOneWidget,
       );
       await tap(tester, find.widgetWithText(FilledButton, 'Confirm Renewal'));
@@ -681,14 +680,14 @@ void main() {
         '${AppRoutes.plans}/new',
       );
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex,
         3,
       );
       await fillPlan(tester);
       await tap(tester, find.widgetWithText(FilledButton, 'Save plan'));
       expect(find.text('Purchase membership'), findsOneWidget);
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex,
         1,
       );
       expect(find.widgetWithText(ListTile, 'Starter'), findsOneWidget);
@@ -698,20 +697,36 @@ void main() {
       expect(billing.planWrites.single['status'], 'active');
     },
   );
+  Future<void> openMore(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Admin navigation'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ListTile, 'More'),
+      220,
+      scrollable: find
+          .descendant(
+            of: find.byType(Drawer),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await Scrollable.ensureVisible(
+      tester.element(find.widgetWithText(ListTile, 'More')),
+      alignment: .5,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'More'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('More opens management list with pagination and pull refresh', (
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.byTooltip('Admin navigation'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'More'));
-    await tester.pumpAndSettle();
+    await openMore(tester);
     await tap(tester, find.text('Membership Plans'));
-    expect(find.text('₹1,500.00'), findsOneWidget);
-    expect(find.text('≈1'), findsOneWidget);
-    expect(find.text('30'), findsOneWidget);
-    expect(find.text('Months (approx.)'), findsOneWidget);
-    expect(find.text('Total days'), findsOneWidget);
+    expect(find.text('₹1,500'), findsOneWidget);
+    expect(find.text('for 1 month (30 days) · ₹50 per day'), findsOneWidget);
     expect(find.text('Active'), findsOneWidget);
     billing.total = 21;
     container.invalidate(managedPlansProvider);
@@ -721,10 +736,7 @@ void main() {
     expect(find.text('Page 2 · 21 total'), findsOneWidget);
     await tester.drag(find.byType(ListView).last, const Offset(0, 350));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Admin navigation'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'More'));
-    await tester.pumpAndSettle();
+    await openMore(tester);
     expect(find.text('Logout'), findsOneWidget);
   });
   testWidgets('create form validates duration and price before network', (
@@ -846,17 +858,25 @@ void main() {
       expect(find.text('Who is signing in?'), findsOneWidget);
     },
   );
+  testWidgets('keyboard hides the tab bar and releases its reserved space', (
+    tester,
+  ) async {
+    await pump(tester);
+    final bar = find.byType(GlassTabBar);
+    expect(bar, findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(bar, findsOneWidget);
+  });
   testWidgets('four tabs select correctly and drawer retains the fifth route', (
     tester,
   ) async {
     await pump(tester);
-    expect(
-      tester
-          .widget<NavigationBar>(find.byType(NavigationBar))
-          .destinations
-          .length,
-      4,
-    );
+    expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).tabs.length, 4);
     for (final entry in {
       'Dashboard': AppRoutes.dashboard,
       'Members': AppRoutes.members,
@@ -865,7 +885,7 @@ void main() {
     }.entries) {
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassTabBar),
           matching: find.text(entry.key),
         ),
       );
@@ -881,17 +901,14 @@ void main() {
       );
       final labels = ['Dashboard', 'Members', 'Trainers', 'Plans'];
       expect(
-        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex,
         labels.indexOf(entry.key),
       );
       expect(tester.takeException(), isNull);
     }
-    await tester.tap(find.byTooltip('Admin navigation'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ListTile, 'More'));
-    await tester.pumpAndSettle();
+    await openMore(tester);
     expect(container.read(appRouterProvider).state.uri.path, AppRoutes.more);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(GlassTabBar), findsNothing);
     expect(find.text('Owner profile'), findsOneWidget);
     expect(find.text('Membership Plans'), findsOneWidget);
     await tap(tester, find.widgetWithText(FilledButton, 'Logout'));
@@ -922,7 +939,7 @@ void main() {
       '${AppRoutes.plans}/$planId',
     );
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester.widget<GlassTabBar>(find.byType(GlassTabBar)).selectedIndex,
       3,
     );
     await tap(tester, find.byTooltip('Back from plan form'));
@@ -931,6 +948,33 @@ void main() {
       AppRoutes.plans,
     );
   });
+  testWidgets(
+    'a dirty plan can keep editing or discard changes from the drawer',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Plans'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('New plan'));
+      await tester.enterText(
+        find.byKey(const ValueKey('planName')),
+        'Unsaved plan',
+      );
+      await tester.tap(find.byTooltip('Admin navigation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Dashboard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unsaved plan'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard changes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanFormPage), findsNothing);
+      expect(billing.planWrites, isEmpty);
+    },
+  );
   testWidgets('canonical create and edit save return to refreshed plan list', (
     tester,
   ) async {
@@ -952,6 +996,8 @@ void main() {
       billing.operations.where((op) => op.startsWith('plans:')).length,
       greaterThan(reads),
     );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await tap(tester, find.widgetWithText(OutlinedButton, 'Edit plan'));
     await fillPlan(tester, name: 'Changed plan', price: '10.01');
     await tap(tester, find.byKey(const ValueKey('planStatus')));
@@ -999,16 +1045,17 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(tester);
-      await tester.tap(find.byType(NavigationDestination).at(3));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GlassTabBar),
+          matching: find.text('Plans'),
+        ),
+      );
       await tester.pumpAndSettle();
       // The tab label and the page title.
       expect(find.text('Plans'), findsNWidgets(2));
       expect(
-        tester
-            .widget<NavigationDestination>(
-              find.byType(NavigationDestination).at(3),
-            )
-            .label,
+        tester.widget<GlassTabBar>(find.byType(GlassTabBar)).tabs[3].label,
         'Plans',
       );
       expect(tester.takeException(), isNull);
@@ -1090,7 +1137,7 @@ void main() {
       );
       await tap(tester, find.widgetWithText(FilledButton, 'Confirm Renewal'));
       expect(billing.renewals.length, 1);
-      expect(find.textContaining('Review the current plan'), findsOneWidget);
+      expect(find.textContaining('Check the plan'), findsOneWidget);
       billing.failure = null;
       billing.previewJson = renewalPreviewJson()
         ..['terms'] = {
@@ -1488,7 +1535,7 @@ void main() {
       expect(find.text('Server confirmation'), findsOneWidget);
       expect(find.text('Cancel membership?'), findsNothing);
       expect(find.text('Cancel membership'), findsNothing);
-      expect(find.text('Record Payment'), findsNothing);
+      expect(find.text('Record payment'), findsNothing);
       expect(
         members.operations.where((op) => op.startsWith('membership:')).length,
         greaterThan(before),

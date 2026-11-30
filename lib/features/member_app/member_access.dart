@@ -216,35 +216,59 @@ class _MemberAppAccessCardState extends ConsumerState<MemberAppAccessCard> {
       code: code,
       expiry: expiry,
     );
+    bool launchFailed = false;
     return showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Send the code'),
-        content: Text(
-          'Send this to ${widget.member.firstName} now. It works once, until '
-          '$expiry, and is not shown again. You can always make a new one.',
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            scrollable: true,
+            title: const Text('Send the code'),
+            content: Text(
+              launchFailed
+                  ? 'WhatsApp could not open. Copy the message to send the code.'
+                  : 'Send this to ${widget.member.firstName} now. It works once, until '
+                        '$expiry, and is not shown again. You can always make a new one.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: message));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Message copied')),
+                    );
+                  }
+                },
+                child: const Text('Copy message'),
+              ),
+              FilledButton.icon(
+                onPressed: () async {
+                  final opened = await whatsappMember(
+                    context,
+                    widget.member.phone,
+                    message,
+                  );
+                  if (opened &&
+                      context.mounted &&
+                      ModalRoute.of(context)?.isCurrent == true) {
+                    Navigator.pop(context);
+                  } else if (!opened && context.mounted) {
+                    update(() => launchFailed = true);
+                  }
+                },
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('WhatsApp'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Done'),
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: message));
-              if (context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Message copied')));
-              }
-            },
-            child: const Text('Copy'),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              whatsappMember(context, widget.member.phone, message);
-              Navigator.pop(context);
-            },
-            icon: const Icon(Icons.chat_outlined),
-            label: const Text('WhatsApp'),
-          ),
-        ],
       ),
     );
   }

@@ -105,7 +105,7 @@ class HolidaysPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gym = ref.watch(adminGymProvider);
     final state = ref.watch(ownerHolidaysProvider);
-    final visits = ref.watch(todayVisitsProvider);
+    final visits = ref.watch(todayVisitsProvider(1));
     final date = visits.asData?.value?.date;
     final today = date == null ? null : CalendarDate.parse(date).value;
     void reload() => ref.invalidate(ownerHolidaysProvider);

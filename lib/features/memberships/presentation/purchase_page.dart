@@ -257,7 +257,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                       '${_plan!.durationDays} days · ${formatInrPaise(_plan!.pricePaise)}',
                     ),
                     const Text(
-                      'The server sets the start date to today in the gym timezone, resolves the end date and checks current plan terms and eligibility.',
+                      'The plan starts today in the gym’s timezone when you confirm.',
                     ),
                     if (draft.payment case final ManualPayment payment) ...[
                       Text(
@@ -277,7 +277,7 @@ class _PurchasePageState extends ConsumerState<PurchasePage> {
                       'Remaining balance: ${formatInrPaise(_plan!.pricePaise - (draft.payment?.amountPaise ?? 0))}',
                     ),
                     const Text(
-                      'Payment is recorded only after backend confirmation.',
+                      'Your payment is recorded when the membership is saved.',
                     ),
                   ],
                 ),

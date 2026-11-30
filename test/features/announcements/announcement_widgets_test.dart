@@ -43,7 +43,7 @@ Future<void> ownerPage(
         adminGymProvider.overrideWithBuild(
           (ref, _) => (gymId: 'g1', userId: 'u1'),
         ),
-        todayVisitsProvider.overrideWith((ref) async => gymDay),
+        todayVisitsProvider(1).overrideWith((ref) async => gymDay),
         announcementsRepositoryProvider.overrideWithValue(
           AnnouncementsRepository(Dio()..httpClientAdapter = adapter),
         ),

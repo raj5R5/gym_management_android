@@ -81,6 +81,15 @@ class _VerifyDialog extends ConsumerStatefulWidget {
 }
 
 class _VerifyDialogState extends ConsumerState<_VerifyDialog> {
+  final _errorKey = GlobalKey();
+  final _codeField = GlobalKey();
+  void _reveal(GlobalKey key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = key.currentContext;
+      if (target != null) Scrollable.ensureVisible(target);
+    });
+  }
+
   final _code = TextEditingController();
   bool _sent = false, _busy = false;
   String? _error;
@@ -99,7 +108,10 @@ class _VerifyDialogState extends ConsumerState<_VerifyDialog> {
     try {
       await action(ref.read(gymJoinRepositoryProvider));
     } on GymJoinFailure catch (failure) {
-      if (mounted) setState(() => _error = failure.message);
+      if (mounted) {
+        setState(() => _error = failure.message);
+        _reveal(_errorKey);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,6 +127,7 @@ class _VerifyDialogState extends ConsumerState<_VerifyDialog> {
       Navigator.of(context).pop(true);
     } else {
       setState(() => _sent = true);
+      _reveal(_codeField);
     }
   });
 
@@ -129,6 +142,7 @@ class _VerifyDialogState extends ConsumerState<_VerifyDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: const Text('Verify phone'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -142,24 +156,28 @@ class _VerifyDialogState extends ConsumerState<_VerifyDialog> {
         ),
         if (_sent) ...[
           const SizedBox(height: AppSpacing.md),
-          TextField(
-            key: const ValueKey('member-phone-code'),
-            controller: _code,
-            enabled: !_busy,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(8),
-            ],
-            decoration: const InputDecoration(labelText: 'Code'),
-            onSubmitted: (_) => _confirm(),
+          KeyedSubtree(
+            key: _codeField,
+            child: TextField(
+              key: const ValueKey('member-phone-code'),
+              controller: _code,
+              enabled: !_busy,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(8),
+              ],
+              decoration: const InputDecoration(labelText: 'Code'),
+              onSubmitted: (_) => _confirm(),
+            ),
           ),
         ],
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
             _error!,
+            key: _errorKey,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ],

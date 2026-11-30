@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/models/profile_models.dart';
+import '../memberships/models/billing_models.dart';
 import '../announcements/announcement_models.dart';
 import '../auth/data/auth_failure.dart';
 import '../auth/models/auth_models.dart';
@@ -168,18 +170,18 @@ class MemberHomeRepository {
   final Dio _client;
 
   Future<T> _get<T>(String path, T Function(dynamic data) parse) =>
-      _send(() => _client.get<dynamic>(path), parse);
+      _send(() => _client.get<dynamic>(path), (body) => parse(body['data']));
 
   Future<T> _send<T>(
     Future<Response<dynamic>> Function() call,
-    T Function(dynamic data) parse,
+    T Function(Map<String, dynamic> body) parse,
   ) async {
     try {
       final body = (await call()).data;
       if (body is! Map<String, dynamic> || body['success'] != true) {
         throw const MemberAppFailure('Unexpected response.');
       }
-      return parse(body['data']);
+      return parse(body);
     } on DioException catch (error) {
       final data = error.response?.data;
       final failure = data is Map ? data['error'] : null;
@@ -226,12 +228,18 @@ class MemberHomeRepository {
     ],
   );
 
-  Future<List<MemberPaymentEntry>> payments(String gymId) => _get(
-    'me/gyms/$gymId/payments?limit=50',
-    (data) => [
-      for (final row in (data as Map)['payments'] as List)
+  Future<BillingPage<MemberPaymentEntry>> payments(
+    String gymId,
+    int page,
+  ) => _send(
+    () => _client.get<dynamic>(
+      'me/gyms/$gymId/payments',
+      queryParameters: {'page': page, 'limit': 10},
+    ),
+    (body) => BillingPage([
+      for (final row in body['data']['payments'] as List)
         MemberPaymentEntry.fromJson(row as Map<String, dynamic>),
-    ],
+    ], Pagination.fromJson(body['meta']['pagination'] as Map<String, dynamic>)),
   );
 }
 
@@ -293,9 +301,9 @@ MemberClaim? recentRejection(List<MemberClaim>? claims, DateTime now) {
   return now.difference(latest.createdAt).inDays <= 14 ? latest : null;
 }
 
-final memberPaymentsProvider =
-    FutureProvider.autoDispose<List<MemberPaymentEntry>?>((ref) {
+final memberPaymentsProvider = FutureProvider.autoDispose
+    .family<BillingPage<MemberPaymentEntry>?, int>((ref, page) {
       final gymId = ref.watch(memberGymIdProvider);
       if (gymId == null) return null;
-      return ref.watch(memberHomeRepositoryProvider).payments(gymId);
+      return ref.watch(memberHomeRepositoryProvider).payments(gymId, page);
     }, retry: (_, _) => null);

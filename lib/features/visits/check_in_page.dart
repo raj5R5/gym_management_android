@@ -58,7 +58,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
       final result = await ref
           .read(visitRepositoryProvider)
           .checkIn(gym.gymId, memberId, method: method, override: override);
-      if (!mounted) return;
+      if (!mounted || ref.read(adminGymProvider) != gym) return;
       HapticFeedback.mediumImpact();
       _refreshCaches(memberId);
       setState(() {
@@ -67,7 +67,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
         _query = '';
       });
     } on MembershipNotActive catch (refusal) {
-      if (!mounted) return;
+      if (!mounted || ref.read(adminGymProvider) != gym) return;
       setState(() => _busy = false);
       final choice = await showDialog<String>(
         context: context,
@@ -96,7 +96,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
           ],
         ),
       );
-      if (!mounted) return;
+      if (!mounted || ref.read(adminGymProvider) != gym) return;
       if (choice == 'override') {
         await _checkIn(memberId, method: method, override: true);
       } else if (choice == 'renew') {
@@ -104,7 +104,9 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
       }
       return;
     } on VisitFailure catch (failure) {
-      if (mounted) setState(() => _error = failure.message);
+      if (mounted && ref.read(adminGymProvider) == gym) {
+        setState(() => _error = failure.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,8 +115,17 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final today = ref.watch(todayVisitsProvider).asData?.value;
-    final results = _query.isEmpty
+    ref.listen(
+      adminGymProvider,
+      (_, _) => setState(() {
+        _last = null;
+        _error = null;
+        _search.clear();
+        _query = '';
+      }),
+    );
+    final today = ref.watch(todayVisitsProvider(1)).asData?.value;
+    final results = _query.length < 2
         ? null
         : ref.watch(
             memberOverviewProvider(
@@ -171,11 +182,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
                   ),
           ),
           onSubmitted: (value) => setState(() => _query = value.trim()),
-          onChanged: (value) {
-            // Search as the owner types, once there is enough to narrow it.
-            final text = value.trim();
-            if (text.length >= 2 || text.isEmpty) setState(() => _query = text);
-          },
+          onChanged: (value) => setState(() => _query = value.trim()),
         ),
         const SizedBox(height: AppSpacing.md),
         if (_busy) const LinearProgressIndicator(minHeight: 2),
@@ -188,6 +195,7 @@ class _CheckInPageState extends ConsumerState<CheckInPage> {
             ),
           ),
         if (_last != null && _query.isEmpty) CheckInResultCard(result: _last!),
+        if (_query.length == 1) const Text('Type at least two characters.'),
         if (results != null)
           ...switch (results) {
             AsyncData(:final value?) when value.rows.isEmpty => [

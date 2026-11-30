@@ -180,16 +180,20 @@ class MembershipAdjustmentsCard extends ConsumerWidget {
                   if (data.freezeAllowed)
                     OutlinedButton.icon(
                       onPressed: () async {
+                        final openingGym = ref.read(adminGymProvider)?.gymId;
+                        if (openingGym == null) return;
                         final saved = await showModalBottomSheet<bool>(
                           context: context,
+                          useRootNavigator: true,
                           isScrollControlled: true,
                           useSafeArea: true,
                           builder: (_) => FreezeSheet(
+                            gymId: openingGym,
                             adjustments: data,
                             subscriptionId: subscriptionId,
                           ),
                         );
-                        if (saved == true) _refresh(ref);
+                        if (context.mounted && saved == true) _refresh(ref);
                       },
                       icon: const Icon(Icons.ac_unit),
                       label: const Text('Freeze membership'),
@@ -197,16 +201,20 @@ class MembershipAdjustmentsCard extends ConsumerWidget {
                   if (data.balancePaise > 0)
                     OutlinedButton.icon(
                       onPressed: () async {
+                        final openingGym = ref.read(adminGymProvider)?.gymId;
+                        if (openingGym == null) return;
                         final saved = await showModalBottomSheet<bool>(
                           context: context,
+                          useRootNavigator: true,
                           isScrollControlled: true,
                           useSafeArea: true,
                           builder: (_) => DiscountSheet(
+                            gymId: openingGym,
                             adjustments: data,
                             subscriptionId: subscriptionId,
                           ),
                         );
-                        if (saved == true) _refresh(ref);
+                        if (context.mounted && saved == true) _refresh(ref);
                       },
                       icon: const Icon(Icons.sell_outlined),
                       label: const Text('Give discount'),
@@ -224,11 +232,13 @@ class MembershipAdjustmentsCard extends ConsumerWidget {
 class FreezeSheet extends ConsumerStatefulWidget {
   const FreezeSheet({
     super.key,
+    required this.gymId,
     required this.adjustments,
     required this.subscriptionId,
   });
   final MembershipAdjustments adjustments;
   final String subscriptionId;
+  final String gymId;
   @override
   ConsumerState<FreezeSheet> createState() => _FreezeSheetState();
 }
@@ -249,8 +259,11 @@ class _FreezeSheetState extends ConsumerState<FreezeSheet> {
   }
 
   Future<void> _save() async {
-    final gym = ref.read(adminGymProvider);
-    if (gym == null || _saving) return;
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -259,7 +272,7 @@ class _FreezeSheetState extends ConsumerState<FreezeSheet> {
       await ref
           .read(adjustmentRepositoryProvider)
           .freeze(
-            gym.gymId,
+            widget.gymId,
             widget.subscriptionId,
             start: _start,
             days: _days,
@@ -366,11 +379,13 @@ class _FreezeSheetState extends ConsumerState<FreezeSheet> {
 class DiscountSheet extends ConsumerStatefulWidget {
   const DiscountSheet({
     super.key,
+    required this.gymId,
     required this.adjustments,
     required this.subscriptionId,
   });
   final MembershipAdjustments adjustments;
   final String subscriptionId;
+  final String gymId;
   @override
   ConsumerState<DiscountSheet> createState() => _DiscountSheetState();
 }
@@ -406,9 +421,12 @@ class _DiscountSheetState extends ConsumerState<DiscountSheet> {
   }
 
   Future<void> _save() async {
-    final gym = ref.read(adminGymProvider);
+    if (ref.read(adminGymProvider)?.gymId != widget.gymId) {
+      setState(() => _error = 'Branch changed. Close this form and reopen it.');
+      return;
+    }
     final amount = _amountPaise;
-    if (gym == null || _saving || amount == null) return;
+    if (_saving || amount == null) return;
     if (amount > widget.adjustments.balancePaise) {
       setState(
         () => _error =
@@ -424,7 +442,7 @@ class _DiscountSheetState extends ConsumerState<DiscountSheet> {
       await ref
           .read(adjustmentRepositoryProvider)
           .discount(
-            gym.gymId,
+            widget.gymId,
             widget.subscriptionId,
             amountPaise: _percent ? null : amount,
             percent: _percent ? double.parse(_value.text.trim()) : null,
