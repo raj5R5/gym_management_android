@@ -1,4 +1,4 @@
-# Store submission — MuscleDesk 1.1.0 (build 102)
+# Store submission — MuscleDesk 1.1.0 (build 103)
 
 Both stores use the same app ID: `com.semgroup.gymmanagement`.
 Public pages (both stores ask for them):
@@ -18,14 +18,14 @@ Icons: `release/store/play-icon-512.png` (Play) and `release/store/app-store-ico
 
 ## Google Play (Android)
 
-Upload `release/store/MuscleDesk-1.1.0-102.aab` (signed with the "MuscleDesk Upload" key; keep that key safe —
+Upload `release/store/MuscleDesk-1.1.0-103.aab` (signed with the "MuscleDesk Upload" key; keep that key safe —
 it cannot be replaced without Google support). Follow `docs/play-release.md`, `docs/play-data-safety.md` and
 `docs/play-store-listing-draft.md`.
 
 - New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before
   production. Organisation accounts can go straight to production.
 - Content rating questionnaire, target audience (18+ / not for children), ads: none.
-- Every later upload needs a higher build number: bump `version:` in `pubspec.yaml` (e.g. `1.1.0+103`).
+- Every later upload needs a higher build number: bump `version:` in `pubspec.yaml` (e.g. `1.1.0+104`).
 
 ## App Store (iPhone)
 
