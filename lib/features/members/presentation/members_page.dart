@@ -110,9 +110,15 @@ class _MembersListState extends ConsumerState<_MembersList> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Members',
-                        style: Theme.of(context).textTheme.headlineMedium,
+                      // Shrinks instead of breaking the word next to the buttons.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Members',
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
                       ),
                     ),
                     IconButton(
