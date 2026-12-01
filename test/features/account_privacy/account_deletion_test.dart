@@ -380,7 +380,7 @@ void main() {
       container.read(appRouterProvider).go(AppRoutes.accountDeletion);
       await tester.pumpAndSettle();
       expect(find.byType(AccountDeletionPage), findsNothing);
-      expect(find.text('Who is signing in?'), findsOneWidget);
+      expect(find.text('Welcome.'), findsOneWidget);
     },
   );
   testWidgets('privacy remains public during a recoverable restoration error', (

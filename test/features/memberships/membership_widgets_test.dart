@@ -504,7 +504,7 @@ void main() {
         AppRoutes.welcome,
       );
       expect(find.text('Select an active plan'), findsNothing);
-      expect(find.text('Who is signing in?'), findsOneWidget);
+      expect(find.text('Welcome.'), findsOneWidget);
     },
   );
   testWidgets(
@@ -855,7 +855,7 @@ void main() {
       );
       await container.read(sessionControllerProvider.notifier).logout();
       await tester.pumpAndSettle();
-      expect(find.text('Who is signing in?'), findsOneWidget);
+      expect(find.text('Welcome.'), findsOneWidget);
     },
   );
   testWidgets('keyboard hides the tab bar and releases its reserved space', (
@@ -912,7 +912,7 @@ void main() {
     expect(find.text('Owner profile'), findsOneWidget);
     expect(find.text('Membership Plans'), findsOneWidget);
     await tap(tester, find.widgetWithText(FilledButton, 'Logout'));
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
   });
   testWidgets('Plans create and edit back navigation return to plan list', (
     tester,

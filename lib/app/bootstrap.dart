@@ -18,8 +18,7 @@ void bootstrap() {
       overrides: [
         appConfigProvider.overrideWithValue(config),
         publicAppInfoProvider.overrideWithValue(publicInfo),
-        // Android only for now: iPhone pushes need Apple push setup first.
-        if (Platform.isAndroid)
+        if (Platform.isAndroid || Platform.isIOS)
           pushPlatformProvider.overrideWithValue(FirebasePushPlatform()),
       ],
       child: const GymApp(),

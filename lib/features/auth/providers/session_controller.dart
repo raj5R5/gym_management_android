@@ -23,10 +23,15 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> restoreSession() =>
       ref.read(authRepositoryProvider).restoreSession();
-  Future<void> login({required String email, required String password}) =>
-      ref.read(authRepositoryProvider).login(email: email, password: password);
+  Future<void> login({
+    String? email,
+    String? phone,
+    required String password,
+  }) => ref
+      .read(authRepositoryProvider)
+      .login(email: email, phone: phone, password: password);
 
-  /// A phone sign-in already checked by the server; stores its session.
+  /// Stores the session issued after registration or phone password reset.
   Future<void> adoptSignIn(LoginResponse response) =>
       ref.read(authRepositoryProvider).adopt(response);
   Future<void> logout() {

@@ -38,7 +38,8 @@ class PhoneAuthFailure implements Exception {
   factory PhoneAuthFailure.fromDio(DioException error) {
     final data = error.response?.data;
     final failure = data is Map ? data['error'] : null;
-    final code = failure is Map ? failure['code'] as String? : null;
+    final rawCode = failure is Map ? failure['code'] : null;
+    final code = rawCode is String ? rawCode : null;
     final details = failure is Map ? failure['details'] : null;
     final retry = details is Map ? details['retryAfterSeconds'] : null;
     final wait = retry is int ? retry : null;
@@ -51,11 +52,11 @@ class PhoneAuthFailure implements Exception {
       'OTP_LIMIT_REACHED' =>
         'Too many codes for this number. Try again in ${inMinutes(wait ?? 3600)}.',
       'OTP_DELIVERY_UNAVAILABLE' =>
-        'The code could not be sent right now. Try again later, or sign in with email.',
+        'The code could not be sent right now. Try again later.',
       'SIGNUP_TICKET_INVALID' =>
         'That took too long. Verify your number again to continue.',
       'PHONE_ALREADY_REGISTERED' =>
-        'This number already has an account. Sign in with it instead.',
+        'This number already has an account. Log in or reset your password.',
       'DUPLICATE_GYM_NAME' =>
         'A gym with this name already exists. Add your area to the name.',
       'DUPLICATE_EMAIL' =>
@@ -75,15 +76,14 @@ class PhoneCodeSent {
   final Duration resendAfter;
 }
 
-/// What a correct code leads to.
+/// What a correct sign-up code leads to.
 sealed class PhoneVerification {
   const PhoneVerification();
 }
 
-/// The number belongs to an account: these are its new session credentials.
-class PhoneSignedIn extends PhoneVerification {
-  const PhoneSignedIn(this.response);
-  final LoginResponse response;
+/// The number belongs to an account. Sign-up verification cannot log it in.
+class PhoneAccountExists extends PhoneVerification {
+  const PhoneAccountExists();
 }
 
 /// A new number: the ticket lets this person create an account for it.
@@ -93,11 +93,15 @@ class PhoneNewAccount extends PhoneVerification {
   final String phone;
 }
 
-/// Public phone sign-in calls. No stored credentials are sent; the session is
-/// stored only after the server answers, through the session controller.
+/// Public phone sign-up and recovery calls. The session controller stores
+/// credentials after registration or password reset succeeds.
 class PhoneAuthRepository {
   PhoneAuthRepository(this._client);
   final Dio _client;
+  static const _unexpected = PhoneAuthFailure(
+    'The server returned an unexpected response.',
+  );
+  static const _defaultResendDelay = Duration(seconds: 60);
 
   static final _public = Options(
     followRedirects: false,
@@ -117,9 +121,7 @@ class PhoneAuthRepository {
       if (data is! Map ||
           data['success'] != true ||
           data['data'] is! Map<String, dynamic>) {
-        throw const PhoneAuthFailure(
-          'The server returned an unexpected response.',
-        );
+        throw _unexpected;
       }
       return data['data'] as Map<String, dynamic>;
     } on DioException catch (error) {
@@ -127,38 +129,30 @@ class PhoneAuthRepository {
     }
   }
 
-  Future<PhoneCodeSent> requestCode(String digits) async {
+  Future<PhoneCodeSent> requestSignupCode(String digits) async {
     final data = await _post('auth/otp/request', {'phone': digits});
     final wait = data['resendAfterSeconds'];
     return PhoneCodeSent(
-      resendAfter: Duration(seconds: wait is int ? wait : 60),
+      resendAfter: wait is int ? Duration(seconds: wait) : _defaultResendDelay,
     );
   }
 
-  Future<PhoneVerification> verify(String digits, String code) async {
+  Future<PhoneVerification> verifySignupCode(String digits, String code) async {
     final data = await _post('auth/otp/verify', {
       'phone': digits,
       'code': code,
-      'client': 'mobile',
     });
-    try {
-      return switch (data['status']) {
-        'signed_in' => PhoneSignedIn(LoginResponse.fromJson(data)),
-        'new_account' => PhoneNewAccount(
-          signupToken: data['signupToken'] as String,
-          phone: data['phone'] as String,
-        ),
-        _ => throw const FormatException('Unknown phone sign-in result.'),
-      };
-    } on FormatException {
-      throw const PhoneAuthFailure(
-        'The server returned an unexpected response.',
-      );
-    } on TypeError {
-      throw const PhoneAuthFailure(
-        'The server returned an unexpected response.',
-      );
-    }
+    return switch (data) {
+      {'status': 'account_exists'} => const PhoneAccountExists(),
+      {
+        'status': 'new_account',
+        'signupToken': final String token,
+        'phone': final String phone,
+      }
+          when token.isNotEmpty =>
+        PhoneNewAccount(signupToken: token, phone: phone),
+      _ => throw _unexpected,
+    };
   }
 
   /// A member or trainer account for a verified new number. The server links
@@ -166,41 +160,59 @@ class PhoneAuthRepository {
   Future<LoginResponse> registerAccount({
     required String signupToken,
     required String displayName,
-  }) async {
-    final data = await _post('auth/phone/register-account', {
-      'signupToken': signupToken,
-      'displayName': displayName.trim(),
-      'client': 'mobile',
-    });
-    try {
-      return LoginResponse.fromJson(data);
-    } on FormatException {
-      throw const PhoneAuthFailure(
-        'The server returned an unexpected response.',
-      );
-    }
-  }
+    required String password,
+  }) => _session('auth/phone/register-account', {
+    'signupToken': signupToken,
+    'displayName': displayName.trim(),
+    'password': password,
+    'client': 'mobile',
+  });
 
   /// Creates the owner account and gym for a verified new number.
   Future<LoginResponse> registerOwner({
     required String signupToken,
     required String ownerFullName,
     required String gymName,
+    required String password,
     String? email,
-  }) async {
-    final data = await _post('auth/phone/register-owner', {
-      'signupToken': signupToken,
-      'ownerFullName': ownerFullName.trim(),
-      'gymName': gymName.trim(),
-      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
-      'client': 'mobile',
+  }) => _session('auth/phone/register-owner', {
+    'signupToken': signupToken,
+    'ownerFullName': ownerFullName.trim(),
+    'gymName': gymName.trim(),
+    'password': password,
+    if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+    'client': 'mobile',
+  });
+
+  Future<PhoneCodeSent> requestPasswordReset(String digits) async {
+    final data = await _post('auth/password-reset/phone/request', {
+      'phone': digits,
     });
+    if (data['sent'] != true) throw _unexpected;
+    return const PhoneCodeSent(resendAfter: _defaultResendDelay);
+  }
+
+  Future<LoginResponse> confirmPasswordReset({
+    required String phone,
+    required String code,
+    required String password,
+  }) => _session('auth/password-reset/phone/confirm', {
+    'phone': phone,
+    'code': code,
+    'password': password,
+    'client': 'mobile',
+  });
+
+  Future<LoginResponse> _session(String path, Map<String, String> body) async {
+    final data = await _post(path, body);
     try {
       return LoginResponse.fromJson(data);
     } on FormatException {
-      throw const PhoneAuthFailure(
-        'The server returned an unexpected response.',
-      );
+      throw _unexpected;
+    } on TypeError {
+      throw _unexpected;
+    } on ArgumentError {
+      throw _unexpected;
     }
   }
 }

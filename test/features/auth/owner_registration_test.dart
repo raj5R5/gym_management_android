@@ -1,33 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_management_app/features/auth/models/owner_registration.dart';
-import 'auth_fakes.dart';
 
 void main() {
-  test(
-    'request preserves password and sends only strict owner fields, omitting blank phone',
-    () {
-      final password = ' ${syntheticCredential()} ';
-      final request = OwnerRegistrationRequest(
-        ownerFullName: ' Alex River ',
-        email: ' Owner@example.invalid ',
-        password: password,
-        gymName: ' Example Gym ',
-        gymContactPhone: ' ',
-      );
-      final body = request.toJson();
-      expect(body.keys.toSet(), {
-        'ownerFullName',
-        'email',
-        'password',
-        'gymName',
-      });
-      expect(body['ownerFullName'], 'Alex River');
-      expect(body['email'], 'Owner@example.invalid');
-      expect(body['gymName'], 'Example Gym');
-      expect(body['password'] == password, isTrue);
-      expect(request.toString().contains(password), isFalse);
-    },
-  );
   test(
     'client password policy only requires 1–128 characters, like the backend',
     () {

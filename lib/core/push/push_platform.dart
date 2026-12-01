@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -56,6 +57,12 @@ class FirebasePushPlatform implements PushPlatform {
     await _local.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // Permission is asked once, through Firebase (requestPermission).
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (response) => open(response.payload),
     );
@@ -68,8 +75,16 @@ class FirebasePushPlatform implements PushPlatform {
     if (launch?.didNotificationLaunchApp == true) {
       open(launch?.notificationResponse?.payload);
     }
-    // While the app is open, Android does not show the push itself.
+    // While the app is open, iOS shows the push itself when asked to;
+    // Android does not, so it gets a local notification instead.
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+          alert: true,
+          badge: true,
+          sound: true,
+        );
     FirebaseMessaging.onMessage.listen((message) {
+      if (!Platform.isAndroid) return;
       final notification = message.notification;
       if (notification == null) return;
       _local.show(

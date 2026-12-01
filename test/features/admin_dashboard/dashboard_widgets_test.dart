@@ -12,6 +12,7 @@ import 'package:gym_management_app/features/visits/visit_repository.dart';
 import '../visits/visit_fakes.dart';
 import 'package:gym_management_app/features/members/models/member_overview.dart';
 import 'package:gym_management_app/features/admin_dashboard/presentation/dashboard_widgets.dart';
+import 'package:gym_management_app/shared/widgets/glass_tab_bar.dart';
 import 'package:gym_management_app/features/members/providers/member_overview_providers.dart';
 import 'package:gym_management_app/features/gym_settings/gym_settings.dart';
 import '../gym_settings/gym_settings_fakes.dart';
@@ -298,6 +299,10 @@ void main() {
     final repository = FakeDashboardRepository();
     final scope = await pumpAdmin(tester, repository, authenticated: false);
     await tester.pumpAndSettle();
+    final logIn = find.widgetWithText(FilledButton, 'Log in');
+    await tester.ensureVisible(logIn);
+    await tester.tap(logIn);
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).at(0),
       'person@example.invalid',
@@ -306,13 +311,14 @@ void main() {
       find.byType(TextFormField).at(1),
       syntheticCredential(),
     );
-    await tester.tap(find.text('Login'));
+    await tester.ensureVisible(logIn);
+    await tester.tap(logIn);
     await tester.pumpAndSettle();
     expect(
       scope.read(appRouterProvider).routeInformationProvider.value.uri.path,
       AppRoutes.dashboard,
     );
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(GlassTabBar), findsOneWidget);
     expect(repository.requests.length, 1);
     scope.read(appRouterProvider).go(AppRoutes.login);
     await tester.pumpAndSettle();
@@ -640,7 +646,7 @@ void main() {
     await tester.ensureVisible(find.text('Logout'));
     await tester.tap(find.text('Logout'));
     await tester.pumpAndSettle();
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
   testWidgets('trainer cannot navigate into admin shell or call dashboard', (
@@ -664,7 +670,7 @@ void main() {
     await tester.pumpAndSettle();
     scope.read(appRouterProvider).go(AppRoutes.members);
     await tester.pumpAndSettle();
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
     expect(repository.requests, isEmpty);
   });
   testWidgets(
@@ -692,7 +698,7 @@ void main() {
       throwsA(isA<AuthFailure>()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(await scope.read(dashboardProvider.future), isNull);
     expect(repository.requests.length, 1);

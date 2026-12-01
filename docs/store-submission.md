@@ -1,4 +1,4 @@
-# Store submission — MuscleDesk 1.1.0 (build 100)
+# Store submission — MuscleDesk 1.1.0 (build 102)
 
 Both stores use the same app ID: `com.semgroup.gymmanagement`.
 Public pages (both stores ask for them):
@@ -18,14 +18,14 @@ Icons: `release/store/play-icon-512.png` (Play) and `release/store/app-store-ico
 
 ## Google Play (Android)
 
-Upload `release/store/MuscleDesk-1.1.0-100.aab` (signed with the "MuscleDesk Upload" key; keep that key safe —
+Upload `release/store/MuscleDesk-1.1.0-102.aab` (signed with the "MuscleDesk Upload" key; keep that key safe —
 it cannot be replaced without Google support). Follow `docs/play-release.md`, `docs/play-data-safety.md` and
 `docs/play-store-listing-draft.md`.
 
 - New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before
   production. Organisation accounts can go straight to production.
 - Content rating questionnaire, target audience (18+ / not for children), ads: none.
-- Every later upload needs a higher build number: bump `version:` in `pubspec.yaml` (e.g. `1.1.0+101`).
+- Every later upload needs a higher build number: bump `version:` in `pubspec.yaml` (e.g. `1.1.0+103`).
 
 ## App Store (iPhone)
 
@@ -45,9 +45,9 @@ it cannot be replaced without Google support). Follow `docs/play-release.md`, `d
    from the sidebar (Gym QR)."
 7. Export compliance is pre-answered in Info.plist (`ITSAppUsesNonExemptEncryption = false`; HTTPS only).
 
-### Push notifications on iPhone (not in 1.0.0)
+### Push notifications on iPhone
 
-iPhone builds currently run without push (Android has it). To add it later: Firebase console → add an iOS app
-with bundle ID `com.semgroup.gymmanagement` → download `GoogleService-Info.plist` into `ios/Runner/`; Apple
-Developer → Keys → create an APNs key and upload it in Firebase → Cloud Messaging; then enable the Push
-Notifications capability and turn on `FirebasePushPlatform` for iOS in `lib/app/bootstrap.dart`.
+Included from build 101. Firebase app "MuscleDesk iOS" (project gym-management-44161) uses the team's APNs
+auth key H789CTAW52 (team-scoped, shared with OneXhib — never revoke it). `ios/Runner/GoogleService-Info.plist`
+is git-ignored like `google-services.json`: copy it from the Firebase console onto a new machine before building.
+Pushes only arrive on a real iPhone (TestFlight or App Store build), not in the Simulator.

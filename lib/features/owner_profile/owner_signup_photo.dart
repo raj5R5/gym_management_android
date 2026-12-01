@@ -13,8 +13,7 @@ import '../members/photos/member_photo_service.dart';
 import 'owner_profile.dart';
 
 /// Only a local optional selection. A successful registration receipt and a
-/// matching authenticated identity are both required before handoff. No password
-/// or token is stored here; the normal manual sign-in flow is unchanged.
+/// matching authenticated identity are both required before handoff.
 class OwnerSignupPhotoStore {
   OwnerSignupPhotoStore({Directory? directory, MemberPhotoPicker? picker})
     : _directory = directory,
@@ -50,7 +49,10 @@ class OwnerSignupPhotoStore {
     return (await _file('selection.photo')).readAsBytes();
   }
 
-  Future<void> select(AppConfig config, ImageSource source) async {
+  Future<({Uint8List bytes, String operationKey})?> select(
+    AppConfig config,
+    ImageSource source,
+  ) async {
     // Persist the picker context before launching Android's external activity.
     await clear();
     await _write({
@@ -61,24 +63,29 @@ class OwnerSignupPhotoStore {
     final bytes = await picker.pick(source);
     if (bytes == null) {
       await clear();
-      return;
+      return null;
     }
-    await _save(bytes);
+    final operationKey = await _save(bytes);
+    return operationKey == null
+        ? null
+        : (bytes: bytes, operationKey: operationKey);
   }
 
-  Future<void> _save(Uint8List bytes) async {
+  Future<String?> _save(Uint8List bytes) async {
     if (bytes.isEmpty || bytes.length > maxMemberPhotoBytes) {
       throw const MemberPhotoFailure('Choose a photo no larger than 5 MB.');
     }
     final data = await _record();
-    if (data == null) return;
+    if (data == null) return null;
+    final operationKey = newPhotoOperationKey();
     await (await _file('selection.photo')).writeAsBytes(bytes, flush: true);
     await _write({
       ...data,
       'selected': true,
       'picking': false,
-      'operationKey': newPhotoOperationKey(),
+      'operationKey': operationKey,
     });
+    return operationKey;
   }
 
   Future<void> recover() async {
@@ -93,16 +100,36 @@ class OwnerSignupPhotoStore {
 
   Future<bool> hasConfirmed(AppConfig config) async {
     final data = await _record();
-    return data?['confirmedEmail'] is String &&
-        data?['selected'] == true &&
-        data?['environment'] == config.environment.name &&
-        data?['api'] == config.apiBaseUrl.toString();
+    return data != null &&
+        (data['confirmedUserId'] is String ||
+            data['confirmedEmail'] is String) &&
+        data['selected'] == true &&
+        data['environment'] == config.environment.name &&
+        data['api'] == config.apiBaseUrl.toString();
   }
 
-  Future<void> confirmRegistration(String email) async {
+  Future<bool> confirmRegistration({
+    required String operationKey,
+    required String userId,
+    required String gymId,
+  }) async {
     final data = await _record();
-    if (data?['selected'] != true) return;
-    await _write({...data!, 'confirmedEmail': email.trim().toLowerCase()});
+    if (data == null ||
+        data['selected'] != true ||
+        data['operationKey'] != operationKey) {
+      return false;
+    }
+    await _write({...data, 'confirmedUserId': userId, 'confirmedGymId': gymId});
+    return true;
+  }
+
+  bool _matchesProfile(Map<String, dynamic> data, OwnerProfile profile) {
+    if (data['confirmedUserId'] case final String userId) {
+      return userId == profile.userId &&
+          data['confirmedGymId'] == profile.gymId;
+    }
+    // Older app versions confirmed drafts using the email-only registration.
+    return data['confirmedEmail'] == profile.email.trim().toLowerCase();
   }
 
   Future<bool> handoff(
@@ -134,7 +161,7 @@ class OwnerSignupPhotoStore {
         profile.userId != target.scope.userId ||
         profile.gymId != target.scope.gymId ||
         data == null ||
-        data['confirmedEmail'] != profile.email.trim().toLowerCase() ||
+        !_matchesProfile(data, profile) ||
         data['environment'] != config.environment.name ||
         data['api'] != config.apiBaseUrl.toString() ||
         !service.isCurrent(target)) {
@@ -170,8 +197,8 @@ final ownerSignupPhotoStoreProvider = Provider<OwnerSignupPhotoStore>(
   (ref) => OwnerSignupPhotoStore(),
 );
 
-/// A selected sign-up photo is applied only to the confirmed email after normal
-/// sign-in. Once staged, the shared durable outbox owns uncertain outcomes.
+/// A selected sign-up photo is applied to the confirmed owner after sign-in.
+/// Once staged, the shared durable outbox owns uncertain outcomes.
 final ownerSignupPhotoRecoveryProvider = FutureProvider.autoDispose<void>((
   ref,
 ) async {

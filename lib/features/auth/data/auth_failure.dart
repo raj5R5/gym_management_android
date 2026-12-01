@@ -28,7 +28,8 @@ class AuthFailure implements Exception {
   final String? requestId;
 
   String get message => switch (kind) {
-    AuthFailureKind.invalidCredentials => 'Invalid email or password.',
+    AuthFailureKind.invalidCredentials =>
+      'The phone number, email or password is incorrect.',
     AuthFailureKind.invalidSession =>
       'Your session is invalid or expired. Sign in again.',
     AuthFailureKind.network =>
@@ -39,7 +40,7 @@ class AuthFailure implements Exception {
     AuthFailureKind.validation => 'Check the supplied information.',
     AuthFailureKind.rateLimited => 'Too many requests. Try again later.',
     AuthFailureKind.locked =>
-      'Too many wrong passwords. Wait 15 minutes, or use Recover access.',
+      'Too many wrong passwords. Wait 15 minutes or reset your password.',
     AuthFailureKind.forbidden => 'This action is not permitted.',
     AuthFailureKind.storage =>
       'Authentication credentials could not be securely stored or cleared.',

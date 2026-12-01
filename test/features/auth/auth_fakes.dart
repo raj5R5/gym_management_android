@@ -104,6 +104,7 @@ class FakeAuthApi implements AuthApiService {
   Completer<void>? loginGate;
   Completer<void>? logoutGate;
   String? submittedEmail;
+  String? submittedPhone;
   String? submittedPassword;
   Completer<void>? meGate;
   final loginEntered = Completer<void>();
@@ -116,11 +117,13 @@ class FakeAuthApi implements AuthApiService {
   final loggedOutCredentials = <String>[];
   @override
   Future<LoginResponse> login({
-    required String email,
+    String? email,
+    String? phone,
     required String password,
   }) async {
     loginCalls++;
     submittedEmail = email;
+    submittedPhone = phone;
     submittedPassword = password;
     if (!loginEntered.isCompleted) loginEntered.complete();
     if (loginGate != null) await loginGate!.future;

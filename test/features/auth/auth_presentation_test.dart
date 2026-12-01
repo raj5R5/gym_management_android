@@ -32,7 +32,7 @@ void main() {
       await tester.tap(find.text('Sign in instead'));
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, AppRoutes.login);
-      expect(find.text('Login'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
       expect(storage.value == api.rotatedTokens.refreshToken, isTrue);
     },
   );
@@ -74,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Retry session restoration'), findsOneWidget);
     expect(find.text('Restoring your session…'), findsNothing);
-    expect(find.text('Login'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsNothing);
     expect(find.text('You are signed in.'), findsNothing);
     expect(container.read(authRepositoryProvider).accessToken, isNull);
     expect(storage.value == saved, isTrue);
@@ -86,26 +86,31 @@ void main() {
     expect(api.refreshCalls, 2);
   });
 
-  testWidgets('login renders labelled email and obscured password fields', (
-    tester,
-  ) async {
-    await pumpGym(tester);
-    await tester.pumpAndSettle();
-    await openEmailLogin(tester);
-    expect(find.text('MuscleDesk'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byType(TextField).at(1)).obscureText,
-      isTrue,
-    );
-    expect(find.text('Login'), findsOneWidget);
-  });
+  testWidgets(
+    'login renders labelled identifier and obscured password fields',
+    (tester) async {
+      await pumpGym(tester);
+      await tester.pumpAndSettle();
+      await openLogin(tester);
+      expect(find.text('MuscleDesk'), findsOneWidget);
+      expect(find.text('Phone number or email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).obscureText,
+        isTrue,
+      );
+      expect(find.widgetWithText(FilledButton, 'Log in'), findsOneWidget);
+    },
+  );
 
   for (final scenario in [
-    (email: '', password: 'generated', message: 'Enter your email.'),
     (
-      email: 'invalid',
+      email: '',
+      password: 'generated',
+      message: 'Enter your phone number or email.',
+    ),
+    (
+      email: 'invalid@',
       password: 'generated',
       message: 'Enter a valid email address.',
     ),
@@ -119,13 +124,13 @@ void main() {
       final api = FakeAuthApi();
       await pumpGym(tester, api: api);
       await tester.pumpAndSettle();
-      await openEmailLogin(tester);
+      await openLogin(tester);
       await enterLogin(
         tester,
         email: scenario.email,
         password: scenario.password.isEmpty ? '' : syntheticCredential(),
       );
-      await tester.tap(find.text('Login'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pumpAndSettle();
       expect(find.text(scenario.message), findsOneWidget);
       expect(api.loginCalls, 0);
@@ -137,7 +142,7 @@ void main() {
     (tester) async {
       await pumpGym(tester);
       await tester.pumpAndSettle();
-      await openEmailLogin(tester);
+      await openLogin(tester);
       final password = syntheticCredential();
       await enterLogin(tester, password: password);
       await tester.tap(find.byTooltip('Show password'));
@@ -169,7 +174,7 @@ void main() {
       final api = FakeAuthApi();
       final container = await pumpGym(tester, api: api);
       await tester.pumpAndSettle();
-      await openEmailLogin(tester);
+      await openLogin(tester);
       final router = container.read(appRouterProvider);
       final password = ' ${syntheticCredential()} ';
       await enterLogin(
@@ -177,10 +182,11 @@ void main() {
         email: ' person@example.invalid ',
         password: password,
       );
-      await tester.tap(find.text('Login'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pumpAndSettle();
       expect(api.loginCalls, 1);
       expect(api.submittedEmail, 'person@example.invalid');
+      expect(api.submittedPhone, isNull);
       expect(api.submittedPassword == password, isTrue);
       expect(api.meCalls, 0);
       expect(find.text('You are signed in.'), findsOneWidget);
@@ -195,12 +201,12 @@ void main() {
       final api = FakeAuthApi()..loginGate = Completer<void>();
       await pumpGym(tester, api: api);
       await tester.pumpAndSettle();
-      await openEmailLogin(tester);
+      await openLogin(tester);
       await enterLogin(tester);
-      await tester.tap(find.text('Login'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Signing in…'), findsOneWidget);
+      expect(find.text('Logging in…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
@@ -226,9 +232,9 @@ void main() {
         final api = FakeAuthApi()..loginFailure = AuthFailure(kind);
         await pumpGym(tester, api: api);
         await tester.pumpAndSettle();
-        await openEmailLogin(tester);
+        await openLogin(tester);
         await enterLogin(tester);
-        await tester.tap(find.text('Login'));
+        await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
         await tester.pumpAndSettle();
         expect(find.text(AuthFailure(kind).message), findsOneWidget);
         expect(
@@ -258,7 +264,7 @@ void main() {
           isA<SessionLoading>(),
         );
         expect(find.text('Restoring your session…'), findsOneWidget);
-        expect(find.text('Login'), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Log in'), findsNothing);
         final router = container.read(appRouterProvider);
         router.go(AppRoutes.home);
         await tester.pump();
@@ -272,7 +278,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(api.refreshCalls, 1);
         expect(
-          find.text(fails ? 'Who is signing in?' : 'You are signed in.'),
+          find.text(fails ? 'Welcome.' : 'You are signed in.'),
           findsOneWidget,
         );
         expect(
@@ -296,7 +302,7 @@ void main() {
     await tester.pump();
     expect(api.meCalls, 1);
     expect(find.text('Restoring your session…'), findsOneWidget);
-    expect(find.text('Login'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Log in'), findsNothing);
     expect(find.text('You are signed in.'), findsNothing);
     api.meGate!.complete();
     await tester.pumpAndSettle();
@@ -394,7 +400,7 @@ void main() {
           router.routeInformationProvider.value.uri.path,
           AppRoutes.welcome,
         );
-        expect(find.text('Who is signing in?'), findsOneWidget);
+        expect(find.text('Welcome.'), findsOneWidget);
         expect(identical(router, container.read(appRouterProvider)), isTrue);
         expect(
           container.read(sessionControllerProvider),
@@ -415,19 +421,18 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await pumpGym(tester);
     await tester.pumpAndSettle();
-    await openEmailLogin(tester);
+    await openLogin(tester);
     await enterLogin(tester);
-    await tester.ensureVisible(find.text('Login'));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Log in'));
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Login'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
     await tester.pumpAndSettle();
     expect(find.text('You are signed in.'), findsOneWidget);
   });
 }
 
-/// Signed out, the app opens on phone sign-in; these tests use the email form.
-Future<void> openEmailLogin(WidgetTester tester) async {
-  final link = find.text('Sign in with email and password');
+Future<void> openLogin(WidgetTester tester) async {
+  final link = find.widgetWithText(FilledButton, 'Log in');
   await tester.ensureVisible(link);
   await tester.tap(link);
   await tester.pumpAndSettle();

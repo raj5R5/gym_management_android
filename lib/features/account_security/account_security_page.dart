@@ -504,7 +504,7 @@ class _PhoneNumberState extends ConsumerState<_PhoneNumber> {
     final container = ProviderScope.containerOf(context, listen: false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Phone number verified. You can sign in with it.'),
+        content: Text('Phone number verified.'),
       ),
     );
     setState(() {
@@ -530,13 +530,13 @@ class _PhoneNumberState extends ConsumerState<_PhoneNumber> {
                 Icon(Icons.verified_outlined, size: 18),
                 SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text('Verified · sign in with a code sent to it'),
+                  child: Text('Verified mobile number'),
                 ),
               ],
             ),
           ] else
             Text(
-              'Add your mobile number to sign in with a code instead of a password.',
+              'Add your mobile number to log in with it or reset your password.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: AppPalette.amber,
               ),

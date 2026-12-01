@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -153,9 +154,14 @@ void main() {
       final profile = OwnerProfile.fromJson(profileJson());
       await draft.select(config, ImageSource.gallery);
       expect(await draft.handoff(config, profile, service, target), false);
-      await draft.confirmRegistration('another@example.test');
+      final record = File('${directory.path}/owner_signup_photo_v1/draft.json');
+      final saved =
+          jsonDecode(await record.readAsString()) as Map<String, dynamic>;
+      Future<void> confirmLegacyEmail(String email) =>
+          record.writeAsString(jsonEncode({...saved, 'confirmedEmail': email}));
+      await confirmLegacyEmail('another@example.test');
       expect(await draft.handoff(config, profile, service, target), false);
-      await draft.confirmRegistration(' OWNER@example.test ');
+      await confirmLegacyEmail('owner@example.test');
       final wrongApi = AppConfig.fromValues(
         apiBaseUrl: 'https://other.invalid/api/v1/',
       );
@@ -190,8 +196,12 @@ void main() {
       );
       await service.stageBytes(target, photoBytes);
       final existing = await store.read(target);
-      await draft.select(config, ImageSource.gallery);
-      await draft.confirmRegistration('owner@example.test');
+      final selection = (await draft.select(config, ImageSource.gallery))!;
+      await draft.confirmRegistration(
+        operationKey: selection.operationKey,
+        userId: photoScope.userId,
+        gymId: photoScope.gymId,
+      );
       await expectLater(
         draft.handoff(
           config,
@@ -224,9 +234,34 @@ void main() {
         revision: () => 1,
         isCurrent: (_) => true,
       );
-      final profile = OwnerProfile.fromJson(profileJson());
-      await draft.select(config, ImageSource.gallery);
-      await draft.confirmRegistration(profile.email);
+      final profile = OwnerProfile.fromJson({...profileJson(), 'email': ''});
+      final selection = (await draft.select(config, ImageSource.gallery))!;
+      expect(
+        await draft.confirmRegistration(
+          operationKey: newPhotoOperationKey(),
+          userId: profile.userId,
+          gymId: profile.gymId,
+        ),
+        false,
+      );
+      expect(await draft.hasConfirmed(config), false);
+      expect(
+        await draft.confirmRegistration(
+          operationKey: selection.operationKey,
+          userId: profile.userId,
+          gymId: 'another-gym',
+        ),
+        true,
+      );
+      expect(await draft.handoff(config, profile, service, target), false);
+      expect(
+        await draft.confirmRegistration(
+          operationKey: selection.operationKey,
+          userId: profile.userId,
+          gymId: profile.gymId,
+        ),
+        true,
+      );
       final foreign = OwnerProfile.fromJson({
         ...profileJson(),
         'userId': 'another-owner',

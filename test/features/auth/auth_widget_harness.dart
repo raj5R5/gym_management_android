@@ -1,21 +1,30 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_management_app/app/app.dart';
 import 'package:gym_management_app/core/config/app_config.dart';
+import 'package:gym_management_app/core/network/api_client.dart';
+import 'package:gym_management_app/features/auth/data/auth_api_service.dart';
 import 'package:gym_management_app/features/auth/providers/auth_providers.dart';
+import 'package:gym_management_app/features/owner_profile/owner_signup_photo.dart';
 
 import 'auth_fakes.dart';
 
 Future<ProviderContainer> pumpGym(
   WidgetTester tester, {
-  FakeAuthApi? api,
+  AuthApiService? api,
+  Dio? client,
   FakeCredentialStorage? storage,
   AppConfig? config,
+  OwnerSignupPhotoStore? signupPhotos,
 }) async {
   final container = ProviderContainer(
     overrides: [
       appConfigProvider.overrideWithValue(config ?? AppConfig.fromValues()),
+      if (client != null) apiClientProvider.overrideWithValue(client),
+      if (signupPhotos != null)
+        ownerSignupPhotoStoreProvider.overrideWithValue(signupPhotos),
       authApiServiceProvider.overrideWithValue(api ?? FakeAuthApi()),
       credentialStorageProvider.overrideWithValue(
         storage ?? FakeCredentialStorage(),

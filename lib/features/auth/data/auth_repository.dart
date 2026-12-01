@@ -139,11 +139,14 @@ class AuthRepository {
     _emit(SessionAuthenticated(identity));
   }
 
-  Future<void> login({required String email, required String password}) =>
-      _signIn(() => _api.login(email: email, password: password));
+  Future<void> login({
+    String? email,
+    String? phone,
+    required String password,
+  }) =>
+      _signIn(() => _api.login(email: email, phone: phone, password: password));
 
-  /// Signs in with credentials the server issued after checking a phone code.
-  /// The phone check happens outside the session; only its result is stored here.
+  /// Stores the session issued after registration or phone password reset.
   Future<void> adopt(LoginResponse response) => _signIn(() async => response);
 
   Future<void> _signIn(Future<LoginResponse> Function() obtain) {

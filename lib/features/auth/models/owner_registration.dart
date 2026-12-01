@@ -1,7 +1,3 @@
-class OwnerRegistrationSuccess {
-  const OwnerRegistrationSuccess();
-}
-
 String? ownerFullNameError(String? value) {
   final text = (value ?? '').trim();
   return text.isEmpty || text.length > 120
@@ -42,37 +38,4 @@ String? ownerGymPhoneError(String? value) {
           phone.replaceAll(RegExp(r'\D'), '').length >= 7
       ? null
       : 'Enter a valid gym phone number (7–25 characters).';
-}
-
-class OwnerRegistrationRequest {
-  const OwnerRegistrationRequest({
-    required this.ownerFullName,
-    required this.email,
-    required this.password,
-    required this.gymName,
-    this.gymContactPhone = '',
-  });
-  final String ownerFullName, email, password, gymName, gymContactPhone;
-  Map<String, dynamic> toJson() {
-    if ([
-      ownerFullNameError(ownerFullName),
-      ownerEmailError(email),
-      ownerPasswordError(password),
-      ownerGymNameError(gymName),
-      ownerGymPhoneError(gymContactPhone),
-    ].any((error) => error != null)) {
-      throw const FormatException('Check the owner registration fields.');
-    }
-    return {
-      'ownerFullName': ownerFullName.trim(),
-      'email': email.trim(),
-      'password': password,
-      'gymName': gymName.trim(),
-      if (gymContactPhone.trim().isNotEmpty)
-        'gymContactPhone': gymContactPhone.trim(),
-    };
-  }
-
-  @override
-  String toString() => 'OwnerRegistrationRequest(private fields omitted)';
 }

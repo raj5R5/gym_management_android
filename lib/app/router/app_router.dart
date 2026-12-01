@@ -36,14 +36,14 @@ import '../../features/owner_profile/owner_profile_page.dart';
 import '../../features/auth/models/auth_models.dart';
 import '../../features/auth/models/session_state.dart';
 import '../../features/auth/presentation/login_page.dart';
-import '../../features/auth/presentation/phone_sign_in_page.dart';
+import '../../features/auth/presentation/welcome_page.dart';
 import '../../features/visits/gym_qr_page.dart';
 import '../../features/gym_join/join_requests_page.dart';
-import '../../features/auth/presentation/owner_signup_page.dart';
+import '../../features/auth/presentation/signup_page.dart';
 import '../../features/auth/presentation/password_recovery_page.dart';
+import '../../features/auth/presentation/phone_password_reset_page.dart';
 import '../../features/account_privacy/privacy_support_page.dart';
 import '../../features/account_privacy/account_deletion_page.dart';
-import '../../features/auth/models/owner_registration.dart';
 import '../../features/auth/providers/session_controller.dart';
 import '../../shared/widgets/message_page.dart';
 import '../navigation/admin_shell.dart';
@@ -60,6 +60,11 @@ String? appRedirect(SessionState current, String path) {
   if (path == AppRoutes.privacySupport) return null;
   if (path == AppRoutes.passwordRecovery) return null;
   if (path == AppRoutes.activate) return null;
+  final authEntry =
+      path == AppRoutes.welcome ||
+      path == AppRoutes.login ||
+      path == AppRoutes.signup ||
+      path == AppRoutes.phonePasswordReset;
   String? target;
   final isAdmin =
       current is SessionAuthenticated &&
@@ -90,15 +95,11 @@ String? appRedirect(SessionState current, String path) {
   } else if (current is SessionError && current.canRetryRestoration) {
     // Keep a recoverable startup failure separate from an invalid session.
     // Signing in remains an explicit alternative to retrying restoration.
-    target = path == AppRoutes.login || path == AppRoutes.welcome
-        ? null
-        : AppRoutes.startup;
+    target = authEntry ? null : AppRoutes.startup;
   } else if (current is SessionAuthenticated) {
     if (path == '/' ||
         path == AppRoutes.startup ||
-        path == AppRoutes.login ||
-        path == AppRoutes.welcome ||
-        path == AppRoutes.signup ||
+        authEntry ||
         (path == AppRoutes.home && isAdmin)) {
       target = isAdmin ? AppRoutes.dashboard : AppRoutes.home;
     }
@@ -147,6 +148,10 @@ GoRouter createAppRouter({
         builder: (_, _) => const PasswordRecoveryPage(),
       ),
       GoRoute(
+        path: AppRoutes.phonePasswordReset,
+        builder: (_, _) => const PhonePasswordResetPage(),
+      ),
+      GoRoute(
         path: AppRoutes.activate,
         builder: (_, _) => const ActivationPage(),
       ),
@@ -162,20 +167,9 @@ GoRouter createAppRouter({
         path: AppRoutes.startup,
         builder: (_, _) => const StartupScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.welcome,
-        builder: (_, _) => const PhoneSignInPage(),
-      ),
-      GoRoute(
-        path: AppRoutes.login,
-        builder: (_, state) => LoginPage(
-          registrationSucceeded: state.extra is OwnerRegistrationSuccess,
-        ),
-      ),
-      GoRoute(
-        path: AppRoutes.signup,
-        builder: (_, _) => const OwnerSignupPage(),
-      ),
+      GoRoute(path: AppRoutes.welcome, builder: (_, _) => const WelcomePage()),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginPage()),
+      GoRoute(path: AppRoutes.signup, builder: (_, _) => const SignupPage()),
       GoRoute(
         path: AppRoutes.home,
         builder: (_, _) => const RoleHome(),

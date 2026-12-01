@@ -62,7 +62,7 @@ class AuthUser {
   final String? phone;
   final bool phoneVerified;
 
-  /// False for accounts that sign in only with a phone code.
+  /// False for older phone accounts that still need to set a password.
   final bool hasPassword;
   final String? displayName;
   final AccountStatus status;

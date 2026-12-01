@@ -38,18 +38,18 @@ void main() {
         appRedirect(const SessionUnauthenticated(), AppRoutes.paymentClaims),
         AppRoutes.welcome,
       );
-      // Email sign-in and phone sign-in both stay reachable when signed out.
-      for (final path in [AppRoutes.welcome, AppRoutes.login]) {
+      for (final path in [
+        AppRoutes.welcome,
+        AppRoutes.login,
+        AppRoutes.signup,
+        AppRoutes.phonePasswordReset,
+      ]) {
         expect(appRedirect(const SessionUnauthenticated(), path), isNull);
+        expect(
+          appRedirect(SessionAuthenticated(syntheticIdentity()), path),
+          AppRoutes.home,
+        );
       }
-      // A signed-in user never stays on a sign-in screen.
-      expect(
-        appRedirect(
-          SessionAuthenticated(syntheticIdentity()),
-          AppRoutes.welcome,
-        ),
-        isNot(AppRoutes.welcome),
-      );
       expect(
         appRedirect(
           SessionAuthenticated(syntheticIdentity()),

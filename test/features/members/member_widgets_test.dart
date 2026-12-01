@@ -830,16 +830,16 @@ void main() {
       throwsA(isA<AuthFailure>()),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
     expect(find.text('Member details'), findsNothing);
     container
         .read(appRouterProvider)
         .go('${AppRoutes.members}/$memberId?gymId=$gymA');
     await tester.pumpAndSettle();
-    expect(find.text('Who is signing in?'), findsOneWidget);
+    expect(find.text('Welcome.'), findsOneWidget);
   });
   testWidgets(
-    'logout from member details returns to login and clears protected data',
+    'logout from member details returns to welcome and clears protected data',
     (tester) async {
       final repository = FakeMemberRepository();
       final container = await pumpMembers(tester, repository);
@@ -849,12 +849,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Admin navigation'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'More'));
+      final more = find.widgetWithText(ListTile, 'More');
+      await tester.dragUntilVisible(
+        more,
+        find.byType(Drawer),
+        const Offset(0, -200),
+      );
+      await tester.ensureVisible(more);
+      await tester.tap(more);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Logout'));
       await tester.tap(find.text('Logout'));
       await tester.pumpAndSettle();
-      expect(find.text('Who is signing in?'), findsOneWidget);
+      expect(find.text('Welcome.'), findsOneWidget);
       expect(await container.read(membersProvider.future), isNull);
       expect(find.byType(NavigationBar), findsNothing);
     },
@@ -872,7 +879,7 @@ void main() {
           .read(appRouterProvider)
           .go('${AppRoutes.members}/$memberId?gymId=$gymA');
       await tester.pumpAndSettle();
-      expect(find.text('Who is signing in?'), findsOneWidget);
+      expect(find.text('Welcome.'), findsOneWidget);
       expect(repository.listCalls, isEmpty);
       expect(repository.operations, isEmpty);
     },

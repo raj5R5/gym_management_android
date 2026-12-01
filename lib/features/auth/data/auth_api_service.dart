@@ -6,7 +6,8 @@ import 'auth_failure.dart';
 
 abstract interface class AuthApiService {
   Future<LoginResponse> login({
-    required String email,
+    String? email,
+    String? phone,
     required String password,
   });
   Future<AuthTokens> refresh(String refreshCredential);
@@ -93,17 +94,28 @@ class DioAuthApiService implements AuthApiService {
 
   @override
   Future<LoginResponse> login({
-    required String email,
+    String? email,
+    String? phone,
     required String password,
-  }) => _request(
-    AuthStage.loginApi,
-    () => _client.post<dynamic>(
-      'auth/login',
-      data: {'email': email.trim(), 'password': password, 'client': 'mobile'},
-      options: _options(),
-    ),
-    LoginResponse.fromJson,
-  );
+  }) async {
+    if ((email == null) == (phone == null)) {
+      throw const AuthFailure(AuthFailureKind.validation);
+    }
+    return _request(
+      AuthStage.loginApi,
+      () => _client.post<dynamic>(
+        'auth/login',
+        data: {
+          if (email != null) 'email': email.trim(),
+          'phone': ?phone,
+          'password': password,
+          'client': 'mobile',
+        },
+        options: _options(),
+      ),
+      LoginResponse.fromJson,
+    );
+  }
 
   @override
   Future<AuthTokens> refresh(String refreshCredential) => _request(
