@@ -57,3 +57,7 @@ app.*.map.json
 # Firebase app config: kept out of source control like the other release files.
 /android/app/google-services.json
 /ios/Runner/GoogleService-Info.plist
+
+# Store uploads (built artifacts)
+*.aab
+*.ipa
